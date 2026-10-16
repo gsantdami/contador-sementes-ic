@@ -53,6 +53,29 @@ class TestDetection(unittest.TestCase):
         )
         self.assertEqual(len(accepted), 2)
 
+    def test_elongated_seed_not_split(self):
+        """Verifies that an elongated seed (like Bidens pilosa) is not split into multiple pieces."""
+        img = np.full((120, 120, 3), 240, dtype=np.uint8)
+        mask = np.zeros((120, 120), dtype=np.uint8)
+
+        # Draw 1 long thin seed with slight width variations (simulating Bidens pilosa)
+        cv2.line(mask, (25, 20), (25, 90), 255, thickness=8)
+        # Small bumps/ribs along the shaft
+        cv2.circle(mask, (25, 35), 5, 255, -1)
+        cv2.circle(mask, (25, 75), 5, 255, -1)
+
+        # Draw 2 other separated seeds so has_population is True
+        cv2.circle(mask, (70, 35), 8, 255, -1)
+        cv2.circle(mask, (70, 85), 8, 255, -1)
+
+        img[mask == 255] = [30, 30, 30]
+
+        accepted, rejected, debug = apply_watershed_separation(
+            img, mask, threshold_ratio=0.35, min_area=15.0
+        )
+        # Should count exactly 3 seeds (1 elongated + 2 round), NOT 4 or 5
+        self.assertEqual(len(accepted), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

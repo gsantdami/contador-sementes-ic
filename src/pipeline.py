@@ -32,14 +32,15 @@ class PipelineConfig:
     apply_blur: bool = True
     blur_method: str = "gaussian"  # 'gaussian', 'median', 'bilateral', 'none'
     blur_ksize: int = 5
-    normalize_light: bool = False
-    norm_method: str = "clahe"
+    normalize_light: bool = True  # Automatically normalizes illumination for robust Otsu segmentation
+    norm_method: str = "background"  # 'background', 'clahe', 'tophat', 'none'
+    max_dimension: Optional[int] = None  # Optional max resolution dimension (e.g. 1200)
 
     # Segmentation
     segmentation_method: str = "otsu"  # 'otsu', 'adaptive', 'fixed'
     fixed_thresh: int = 127
     adaptive_block_size: int = 51
-    adaptive_c: float = 10.0
+    adaptive_c: float = 12.0
     invert_threshold: bool = True  # Seeds dark on light background -> 255
 
     # Morphology
@@ -47,14 +48,15 @@ class PipelineConfig:
     open_ksize: int = 3
     close_ksize: int = 3
     fill_holes: bool = True
+    clear_borders: bool = True  # Removes boundary shadows/table edges touching image perimeter
 
     # Separation & Detection
     use_watershed: bool = False  # Set True to separate touching/clustered seeds
-    watershed_ratio: float = 0.4  # Peak ratio for distance transform markers
+    watershed_ratio: float = 0.35  # Peak ratio for distance transform markers
     detection_strategy: str = "contours"  # 'contours' or 'components'
 
     # Filtering & Counting
-    min_area: float = 20.0
+    min_area: float = 15.0
     max_area: Optional[float] = None
     min_circularity: float = 0.0
 
@@ -116,22 +118,36 @@ class SeedCounterPipeline:
         else:
             raise TypeError(f"Unsupported image_input type: {type(image_input)}")
 
+        # Resizing (optional downscaling for very high-resolution images)
+        if self.config.max_dimension is not None:
+            from src.image.preprocessing import resize_image
+            working_bgr, _ = resize_image(original_bgr, max_dimension=self.config.max_dimension)
+        else:
+            working_bgr = original_bgr.copy()
+
         intermediates: Dict[str, np.ndarray] = {
-            "1. Original": original_bgr.copy(),
+            "1. Original": working_bgr.copy(),
         }
 
-        # 2. Pré-processamento (Grayscale + Suavização)
+        # 2. Pré-processamento (Grayscale + Normalização de Iluminação + Suavização)
+        # In adaptive thresholding, local window mean handles gradients natively.
+        norm_light = self.config.normalize_light
+        if self.config.segmentation_method == "adaptive" and self.config.norm_method == "background":
+            norm_light = False
+
         preprocessed_gray, prep_history = preprocess_image(
-            original_bgr,
+            working_bgr,
             apply_blur=self.config.apply_blur,
             blur_method=self.config.blur_method,
             blur_ksize=self.config.blur_ksize,
-            normalize_light=self.config.normalize_light,
+            normalize_light=norm_light,
             norm_method=self.config.norm_method,
         )
         intermediates["2. Grayscale"] = prep_history.get("grayscale", preprocessed_gray)
+        if "normalized" in prep_history:
+            intermediates["3. Illumination Normalized"] = prep_history["normalized"]
         if "blurred" in prep_history:
-            intermediates["3. Preprocessed (Blurred)"] = prep_history["blurred"]
+            intermediates["4. Preprocessed (Blurred)"] = prep_history["blurred"]
 
         # 3. Segmentação (Otsu / Adaptativo / Fixo)
         raw_mask, seg_info = segment_seeds(
@@ -142,7 +158,7 @@ class SeedCounterPipeline:
             adaptive_c=self.config.adaptive_c,
             inverse=self.config.invert_threshold,
         )
-        intermediates["4. Binary Mask (Threshold)"] = raw_mask.copy()
+        intermediates["5. Binary Mask (Threshold)"] = raw_mask.copy()
 
         # 4. Operações Morfológicas / Limpeza da máscara
         if self.config.use_morphology:
@@ -151,8 +167,9 @@ class SeedCounterPipeline:
                 open_ksize=self.config.open_ksize,
                 close_ksize=self.config.close_ksize,
                 fill_internal_holes=self.config.fill_holes,
+                clear_borders=self.config.clear_borders,
             )
-            intermediates["5. Morphological Clean"] = clean_binary_mask.copy()
+            intermediates["6. Morphological Clean"] = clean_binary_mask.copy()
         else:
             clean_binary_mask = raw_mask.copy()
 
@@ -160,14 +177,14 @@ class SeedCounterPipeline:
         if self.config.use_watershed:
             # Estratégia Watershed para sementes agrupadas/encostadas
             accepted_candidates, rejected_candidates, ws_debug = apply_watershed_separation(
-                original_bgr,
+                working_bgr,
                 clean_binary_mask,
                 threshold_ratio=self.config.watershed_ratio,
                 min_area=self.config.min_area,
                 max_area=self.config.max_area,
             )
-            intermediates["6. Distance Transform"] = ws_debug["distance_transform"]
-            intermediates["7. Watershed Markers"] = (ws_debug["sure_fg"]).astype(np.uint8)
+            intermediates["7. Distance Transform"] = ws_debug["distance_transform"]
+            intermediates["8. Watershed Markers"] = (ws_debug["sure_fg"]).astype(np.uint8)
         else:
             # Estratégia clássica Connected Components ou Contornos
             if self.config.detection_strategy == "components":
@@ -176,7 +193,7 @@ class SeedCounterPipeline:
                     min_area=self.config.min_area,
                     max_area=self.config.max_area,
                 )
-                intermediates["6. Components Map"] = (labels * (255 // max(1, labels.max()))).astype(np.uint8)
+                intermediates["7. Components Map"] = (labels * (255 // max(1, labels.max()))).astype(np.uint8)
             else:
                 accepted_candidates, rejected_candidates = detect_seeds_contours(
                     clean_binary_mask,
@@ -190,7 +207,7 @@ class SeedCounterPipeline:
         all_rejected = rejected_candidates + counting_result.rejected
 
         # 7. Visualização e Montagem de Resultados
-        annotated_overlay = draw_seed_detections(original_bgr, counting_result.seeds)
+        annotated_overlay = draw_seed_detections(working_bgr, counting_result.seeds)
         intermediates["Final Detections"] = annotated_overlay.copy()
 
         summary_grid = create_pipeline_summary_grid(intermediates)

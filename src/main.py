@@ -60,13 +60,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--watershed-ratio",
         type=float,
-        default=0.4,
+        default=0.35,
         help="Peak ratio for sure foreground marker extraction in watershed.",
     )
     parser.add_argument(
         "--min-area",
         type=float,
-        default=25.0,
+        default=15.0,
         help="Minimum area in pixels to filter out noise specks.",
     )
     parser.add_argument(
@@ -74,6 +74,36 @@ def parse_args() -> argparse.Namespace:
         type=float,
         default=None,
         help="Maximum area in pixels (optional upper bound).",
+    )
+    parser.add_argument(
+        "--max-dimension", "--max-dim",
+        type=int,
+        default=None,
+        help="Optional maximum image dimension for downscaling high-resolution images.",
+    )
+    parser.add_argument(
+        "--no-normalize-light",
+        action="store_true",
+        help="Disable automatic illumination background normalization.",
+    )
+    parser.add_argument(
+        "--norm-method",
+        type=str,
+        default="background",
+        choices=["background", "clahe", "tophat", "none"],
+        help="Illumination normalization technique to flatten paper background shadows.",
+    )
+    parser.add_argument(
+        "--adaptive-block-size",
+        type=int,
+        default=51,
+        help="Neighborhood block size for adaptive thresholding (must be odd integer > 1).",
+    )
+    parser.add_argument(
+        "--adaptive-c",
+        type=float,
+        default=12.0,
+        help="Constant subtracted from local mean in adaptive thresholding.",
     )
     parser.add_argument(
         "--blur-ksize",
@@ -85,6 +115,11 @@ def parse_args() -> argparse.Namespace:
         "--no-morphology",
         action="store_true",
         help="Disable morphological opening/closing operations.",
+    )
+    parser.add_argument(
+        "--no-clear-border",
+        action="store_true",
+        help="Disable automatic removal of artifacts touching image borders.",
     )
     parser.add_argument(
         "--save-steps",
@@ -212,8 +247,14 @@ def main() -> None:
     config = PipelineConfig(
         apply_blur=True,
         blur_ksize=args.blur_ksize,
+        normalize_light=not args.no_normalize_light,
+        norm_method=args.norm_method,
+        max_dimension=args.max_dimension,
         segmentation_method=args.method,
+        adaptive_block_size=args.adaptive_block_size,
+        adaptive_c=args.adaptive_c,
         use_morphology=not args.no_morphology,
+        clear_borders=not args.no_clear_border,
         use_watershed=args.watershed,
         watershed_ratio=args.watershed_ratio,
         min_area=args.min_area,

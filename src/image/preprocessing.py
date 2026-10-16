@@ -70,9 +70,75 @@ def reduce_noise(
         )
 
 
+def resize_image(
+    image: np.ndarray,
+    max_dimension: Optional[int] = None,
+) -> tuple[np.ndarray, float]:
+    """Resizes an image maintaining its aspect ratio if its largest dimension exceeds max_dimension.
+
+    Args:
+        image: Input image array (HxW or HxWxC).
+        max_dimension: Maximum allowed size for width or height (e.g. 1200). If None, returns original.
+
+    Returns:
+        tuple[np.ndarray, float]: (resized_image, scale_factor)
+    """
+    if max_dimension is None:
+        return image.copy(), 1.0
+
+    h, w = image.shape[:2]
+    max_dim = max(h, w)
+    if max_dim <= max_dimension:
+        return image.copy(), 1.0
+
+    scale = max_dimension / float(max_dim)
+    new_w = max(1, int(round(w * scale)))
+    new_h = max(1, int(round(h * scale)))
+    interp = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_LINEAR
+    resized = cv2.resize(image, (new_w, new_h), interpolation=interp)
+    return resized, scale
+
+
+def estimate_background_surface(
+    gray: np.ndarray,
+    base_dim: int = 400,
+    blur_ksize: int = 11,
+) -> np.ndarray:
+    """Estimates the smooth background illumination surface of the paper sheet.
+
+    Uses downscaled morphological dilation and median filtering to compute the
+    background envelope efficiently without being sensitive to local dark seeds.
+
+    Args:
+        gray: Grayscale input image (HxW, uint8).
+        base_dim: Resolution dimension for downsampled surface modeling (default: 400).
+        blur_ksize: Median filter kernel size for smoothing the background map.
+
+    Returns:
+        np.ndarray: Background intensity map at original resolution (HxW, uint8).
+    """
+    h, w = gray.shape
+    max_d = max(h, w)
+    scale = min(1.0, float(base_dim) / float(max_d))
+    small_w, small_h = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+    small = cv2.resize(gray, (small_w, small_h), interpolation=cv2.INTER_AREA)
+
+    # Kernel sized to span across typical seed bodies
+    k_size = max(25, int(round(max(small_w, small_h) * 0.08)) | 1)
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size))
+    bg_small = cv2.morphologyEx(small, cv2.MORPH_DILATE, k)
+    if blur_ksize > 1:
+        eff_ksize = min(blur_ksize, min(small_w, small_h)) | 1
+        if eff_ksize >= 3:
+            bg_small = cv2.medianBlur(bg_small, eff_ksize)
+
+    bg = cv2.resize(bg_small, (w, h), interpolation=cv2.INTER_CUBIC)
+    return bg
+
+
 def normalize_illumination(
     gray: np.ndarray,
-    method: str = "clahe",
+    method: str = "background",
     clip_limit: float = 2.0,
     tile_grid_size: tuple[int, int] = (8, 8),
 ) -> np.ndarray:
@@ -80,7 +146,7 @@ def normalize_illumination(
 
     Args:
         gray: Grayscale input image (HxW, uint8).
-        method: Technique to use ('clahe', 'tophat', 'none').
+        method: Technique to use ('background', 'clahe', 'tophat', 'none').
         clip_limit: Threshold for contrast limiting in CLAHE.
         tile_grid_size: Grid size for local histogram equalization in CLAHE.
 
@@ -91,17 +157,27 @@ def normalize_illumination(
         return gray.copy()
 
     method_lower = method.lower()
-    if method_lower == "clahe":
+    if method_lower in ("background", "shading"):
+        bg = estimate_background_surface(gray)
+        norm = np.clip(
+            (gray.astype(np.float32) / np.maximum(bg.astype(np.float32), 1.0)) * 255.0,
+            0,
+            255,
+        ).astype(np.uint8)
+        return norm
+    elif method_lower == "clahe":
         clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=tile_grid_size)
         return clahe.apply(gray)
     elif method_lower == "tophat":
         # Black top-hat extracts dark objects on bright background
-        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (25, 25))
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31))
         blackhat = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel)
-        # Invert blackhat back to seed-dark representation
         return 255 - blackhat
     else:
-        raise ValueError(f"Unsupported normalization method '{method}'.")
+        raise ValueError(
+            f"Unsupported normalization method '{method}'. "
+            "Supported: 'background', 'clahe', 'tophat', 'none'."
+        )
 
 
 def preprocess_image(
@@ -111,12 +187,13 @@ def preprocess_image(
     blur_ksize: int = 5,
     blur_sigma: float = 0.0,
     normalize_light: bool = False,
-    norm_method: str = "clahe",
+    norm_method: str = "background",
+    max_dimension: Optional[int] = None,
 ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     """Complete preprocessing sequence for seed counting.
 
     Pipeline:
-        BGR Image -> Grayscale -> (Optional Normalization) -> (Optional Smoothing)
+        BGR Image -> (Optional Resize) -> Grayscale -> (Optional Normalization) -> (Optional Smoothing)
 
     Args:
         image: Original input BGR image (HxWxC).
@@ -125,12 +202,19 @@ def preprocess_image(
         blur_ksize: Size of smoothing kernel.
         blur_sigma: Gaussian sigma parameter.
         normalize_light: Whether to normalize illumination.
-        norm_method: Normalization method ('clahe' or 'tophat').
+        norm_method: Normalization method ('background', 'clahe', 'tophat').
+        max_dimension: Optional maximum width/height dimension to resize high-res images.
 
     Returns:
         tuple[np.ndarray, dict]: (final_preprocessed_gray, dict_of_intermediate_images)
     """
     intermediates: dict[str, np.ndarray] = {"original": image.copy()}
+
+    # 0. Optional downsampling/resizing for high-resolution images
+    if max_dimension is not None:
+        image, scale_factor = resize_image(image, max_dimension=max_dimension)
+        if scale_factor < 1.0:
+            intermediates["resized"] = image.copy()
 
     # 1. Grayscale conversion
     gray = to_grayscale(image)

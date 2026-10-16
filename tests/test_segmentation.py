@@ -63,6 +63,18 @@ class TestSegmentation(unittest.TestCase):
         filled = fill_holes(mask)
         self.assertEqual(filled[30, 30], 255)
 
+    def test_clear_border_artifacts(self):
+        from src.segmentation.morphology import clear_border_artifacts
+        mask = np.zeros((100, 100), dtype=np.uint8)
+        # Seed in center
+        cv2.circle(mask, (50, 50), 10, 255, -1)
+        # Shadow touching top-left border
+        mask[:5, :5] = 255
+
+        cleaned = clear_border_artifacts(mask, margin=1)
+        self.assertEqual(cleaned[50, 50], 255)
+        self.assertEqual(cleaned[0, 0], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

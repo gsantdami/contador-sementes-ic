@@ -1,0 +1,10 @@
+{
+  "imagemA.jpg": { "ground_truth": 58, "description": "Sementes grandes com agrupamentos" },
+  "ImagemB.jpeg": { "ground_truth": 56, "description": "Sementes grandes dispersas (contagem exata)" },
+  "ImagemC.jpeg": { "ground_truth": 53, "description": "Sementes grandes com gradiente de sombra" },
+  "ImagemD.jpeg": { "ground_truth": 49, "description": "Sementes grandes com fundo claro" },
+  "ImagemE.jpeg": { "ground_truth": 62, "description": "Sementes grandes" },
+  "ImagemF.jpeg": { "ground_truth": 320, "description": "Sementes pequenas densas (aproximado)" },
+  "ImagemG.jpeg": { "ground_truth": 301, "description": "Sementes pequenas densas (aproximado)" },
+  "ImagemH.jpeg": { "ground_truth": 45, "description": "Sementes pequenas dispersas" }
+}
