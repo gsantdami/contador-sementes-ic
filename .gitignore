@@ -19,3 +19,8 @@ Thumbs.db
 results/*.png
 results/*.json
 !results/.gitkeep
+
+#Images
+*.jpeg
+*.png
+*.jpg
