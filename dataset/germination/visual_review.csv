@@ -1,0 +1,17 @@
+image,split,x,y,visual_status
+photo_4900017743382383722_y.jpg,development,614,215,germinated
+photo_4900017743382383722_y.jpg,development,735,363,germinated
+photo_4900017743382383722_y.jpg,development,717,550,germinated
+photo_4900017743382383722_y.jpg,development,932,555,germinated
+photo_4900017743382383722_y.jpg,development,383,714,germinated
+photo_4900017743382383722_y.jpg,development,278,858,germinated
+photo_5075761727755980152_y.jpg,development,604,526,germinated
+photo_5140929330962698048_y.jpg,development,393,1060,not_germinated
+photo_5140929330962698048_y.jpg,development,483,637,inconclusive
+photo_4900017743382383763_y.jpg,development,889,539,inconclusive
+photo_4900017743382383763_y.jpg,development,445,686,inconclusive
+photo_4900017743382383763_y.jpg,development,535,687,not_germinated
+photo_4900017743382383763_y.jpg,development,254,689,germinated
+photo_4900017743382383763_y.jpg,development,380,842,inconclusive
+photo_5073535998393781424_y.jpg,holdout,380,495,germinated
+photo_5073535998393781424_y.jpg,holdout,740,473,germinated
