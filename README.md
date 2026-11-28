@@ -1,135 +1,65 @@
-# Seed Counter (Contador de Sementes)
+# Seed Counter
 
-Sistema acadêmico de Processamento Digital de Imagens (PDI) e Visão Computacional para **detecção, separação e contagem automática de sementes** em fotografias sobre folhas claras (papel sulfite).
+O Seed Counter analisa fotografias de sementes com Python, OpenCV e NumPy. O contador geral mede quantas sementes aparecem sobre uma folha clara. O verificador de germinação procura estruturas visíveis ligadas às sementes e informa quantas germinaram.
 
-O projeto é baseado estritamente em **técnicas clássicas explicáveis** com OpenCV e NumPy, seguindo as diretrizes e princípios descritos em [AGENTS.md](AGENTS.md).
+## Instalação
 
----
+No Windows, instale o Git e o Python 3.14 de 64 bits. Abra o PowerShell e execute:
 
-## Estrutura do Repositório
-
-```text
-contador-sementes-ic/
-│
-├── src/
-│   ├── main.py                     # Ponto de entrada CLI principal
-│   ├── pipeline.py                 # Orquestrador do pipeline de processamento
-│   │
-│   ├── image/
-│   │   ├── loader.py               # Carregamento e salvamento seguro de imagens
-│   │   ├── preprocessing.py        # Conversão para cinza, suavização e normalização
-│   │   └── synthetic.py            # Gerador de dados de teste sintéticos com Ground Truth
-│   │
-│   ├── segmentation/
-│   │   ├── threshold.py            # Binarização (Otsu, Adaptativa, Fixa)
-│   │   └── morphology.py           # Operações morfológicas (Abertura, Fechamento, Preenchimento)
-│   │
-│   ├── detection/
-│   │   ├── components.py           # Componentes conexos, contornos e métricas geométricas
-│   │   └── watershed.py            # Transformada de distância e Watershed para sementes agrupadas
-│   │
-│   ├── counting/
-│   │   └── counter.py              # Filtragem por área e contagem estatística
-│   │
-│   └── visualization/
-│       └── draw.py                 # Renderização das detecções e painel multipainel explicativo
-│
-├── tests/
-│   ├── test_segmentation.py        # Testes de limiarização e morfologia
-│   ├── test_detection.py           # Testes de contornos e watershed
-│   └── test_counter.py             # Testes de filtragem e estatísticas
-│
-├── dataset/
-│   ├── raw/                        # Imagens originais (suporta PNG, JPG, JPEG)
-│   ├── processed/                  # Máscaras intermediárias
-│   └── ground_truth/               # Metadados e contagens reais para validação
-│
-├── results/                        # Resultados visuais, máscaras e relatórios JSON
-├── docs/
-│   ├── methodology.md              # Fundamentação teórica do pipeline
-│   └── experiments.md              # Protocolo e resultados experimentais
-│
-├── requirements.txt                # Dependências do projeto
-├── README.md
-└── AGENTS.md
+```powershell
+git clone https://github.com/gsantdami/contador-sementes-ic.git
+cd contador-sementes-ic
+py -3.14 -m venv .venv
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install -r requirements.txt
+& $py -m pip check
 ```
 
----
+Execute os exemplos na pasta que contém `requirements.txt`. Em uma nova sessão do PowerShell, defina novamente a variável `$py`. No Linux ou macOS, crie o ambiente com `python3.14 -m venv .venv`, ative-o com `source .venv/bin/activate` e use `python` no lugar de `& $py`.
 
-## Instalação e Requisitos
+## Contar todas as sementes
 
-Requer **Python 3.10+**.
+Use uma foto JPG, JPEG ou PNG de sementes escuras sobre papel claro. Substitua o caminho entre aspas pelo da sua imagem.
 
-1. Crie e ative o ambiente virtual:
-```bash
-python -m venv .venv
-
-# Windows (PowerShell):
-.\.venv\Scripts\Activate.ps1
-
-# Linux / macOS:
-source .venv/bin/activate
+```powershell
+$foto = "C:\Fotos do ensaio\sementes.jpg"
+& $py -m src.main --input $foto --output results/contagem
 ```
 
-2. Instale as dependências:
-```bash
-pip install -r requirements.txt
+Abra a imagem `*_detected.png` para conferir os objetos numerados. O campo `seed_count` em `*_metrics.json` informa a quantidade. Para processar várias fotos, passe o caminho de uma pasta em `--input`. Se as sementes estiverem encostadas, acrescente `--watershed` e use outra pasta de saída para comparar os resultados.
+
+As fotos dos ensaios ficam no computador de quem executa o programa. Para experimentar logo após clonar o projeto, gere e processe uma amostra sintética:
+
+```powershell
+& $py -m src.main --generate-sample --output results/demonstracao
 ```
 
----
+## Contar sementes germinadas
 
-## Como Usar
+Para uma foto de sementes sobre papel germitest, execute:
 
-### 1. Teste Rápido com Imagem de Demonstração (Sintética)
-Se você ainda não tiver fotografias reais preparadas, gere e processe uma amostra com ground truth conhecido:
-```bash
-python -m src.main --generate-sample
+```powershell
+$foto = "C:\Fotos do ensaio\germinacao.jpg"
+& $py -m src.germination.main --input $foto --output results/germinacao
 ```
 
-### 2. Processamento com Limiarização de Otsu e Morfologia (V2)
-```bash
-python -m src.main --input dataset/raw/sample_seeds.png
+O relatório `*_germination.json` contém as contagens de germinadas (`germinated`), não germinadas (`not_germinated`) e inconclusivas (`inconclusive`). A soma aparece em `total`. O percentual de germinação considera as classificações conclusivas. Use a imagem marcada `*_germination.png` e os recortes ampliados `*_focus.png` para conferir raízes claras e casos inconclusivos.
+
+### Selecionar uma região da foto
+
+Para o ensaio piloto ou as plantas comerciais, a ferramenta experimental permite escolher o alvo com o mouse. Arraste o retângulo sobre a região e confirme com Enter.
+
+```powershell
+& $py -m experiments.pilot_evaluation --input $foto --select-roi --output results/regiao
 ```
 
-### 3. Separação de Sementes Agrupadas com Watershed (V3)
-Para imagens em que as sementes estão encostadas ou formando pequenos agrupamentos:
-```bash
-python -m src.main --input dataset/raw/sample_seeds.png --watershed --watershed-ratio 0.55
+A pasta de saída recebe a imagem marcada `*_piloto.jpg` e as contagens em `*_piloto.json`. Omita `--select-roi` para analisar a foto inteira.
+
+## Testes e documentação
+
+```powershell
+& $py -m unittest discover -s tests
+& $py -m unittest experiments.test_pilot_evaluation
 ```
 
-### 4. Processar Todas as Imagens de uma Pasta
-```bash
-python -m src.main --input dataset/raw/ --output results/
-```
-
-### 5. Parâmetros Principais do CLI
-
-| Argumento | Padrão | Descrição |
-|-----------|:------:|-----------|
-| `--input`, `-i` | `dataset/raw/sample_seeds.png` | Caminho do arquivo ou diretório de imagens. |
-| `--output`, `-o` | `results` | Diretório onde os resultados serão salvos. |
-| `--method`, `-m` | `otsu` | Método de limiarização (`otsu`, `adaptive`, `fixed`). |
-| `--watershed`, `-w` | `False` | Habilita Transformada de Distância + Watershed para separar sementes encostadas. |
-| `--watershed-ratio` | `0.4` | Razão de corte (0.1 a 0.9) dos picos da transformada de distância. |
-| `--min-area` | `25.0` | Área mínima em pixels para descartar ruídos e poeira do papel. |
-| `--no-morphology` | `False` | Desativa a limpeza morfológica. |
-| `--save-steps` | `True` | Salva o painel multipainel com todos os passos intermediários do pipeline. |
-
----
-
-## Arquivos Gerados em `results/`
-
-Para cada imagem processada, o pipeline exporta:
-1. `<nome>_detected.png`: Imagem original com contornos verdes, centroides vermelhos, caixas delimitadoras e números de identificação das sementes.
-2. `<nome>_steps_grid.png`: Painel comparativo com as etapas: Original, Cinza, Binarização, Limpeza Morfológica, Transformada de Distância/Marcadores e Detecção Final.
-3. `<nome>_mask.png`: Máscara binária limpa final.
-4. `<nome>_metrics.json`: Contagem total, quantidade de ruídos filtrados, média, desvio padrão e lista de coordenadas/área de cada semente.
-
----
-
-## Executando os Testes Unitários
-
-Para verificar a integridade determinística de todos os módulos:
-```bash
-python -m unittest discover tests
-```
+Consulte a [metodologia do contador](docs/methodology.md), o [guia de germinação](docs/germination.md) e a [avaliação do ensaio piloto](docs/ensaio_piloto.md) para conhecer os métodos, os resultados e as limitações observadas.

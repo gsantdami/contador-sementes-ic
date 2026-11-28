@@ -1,4 +1,6 @@
 # Define quais arquivos e pastas o Git deve ignorar.
+/AGENTS.md
+/output/pdf/manual-seed-counter.pdf
 __pycache__/
 *.py[cod]
 *$py.class
