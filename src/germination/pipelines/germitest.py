@@ -14,7 +14,7 @@ from src.germination.result import GerminationResult, SeedState
 from src.germination.roi import detect_exclusions, detect_paper_roi
 from src.germination.seeds import detect_unified_seeds
 from src.germination.radicle import ridge_response, trace_radicles
-from src.germination.visualization import add_legend, draw_germination_overlay, make_steps_grid
+from src.germination.visualization import draw_germination_overlay, make_steps_grid
 
 
 def _to_u8(x: np.ndarray, gain: float) -> np.ndarray:
@@ -128,10 +128,6 @@ class GermitestPipeline:
             result.warnings.append("no_seeds_but_unassigned_structures")
 
         overlay = draw_germination_overlay(bgr, states, seed_labels, owner_img, roi, exclusion)
-        overlay = add_legend(overlay, [
-            f"G={result.germinated}  N={result.not_germinated}  ?={result.inconclusive}  total={result.total}",
-            "verde=G vermelho=N amarelo=inconclusiva ciano=protrusao",
-        ])
         result.visualization = overlay
         result.intermediates = {
             "1. Original": bgr,

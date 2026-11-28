@@ -4,6 +4,7 @@ from typing import Dict, List
 
 import cv2
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 from src.germination.result import SeedState, SeedStatus
 
@@ -49,14 +50,37 @@ def draw_germination_overlay(
     return out
 
 
-def add_legend(image: np.ndarray, text_lines: List[str]) -> np.ndarray:
-    out = image.copy()
-    panel_height = 12 + 25 * len(text_lines)
-    cv2.rectangle(out, (0, 0), (out.shape[1], panel_height), (25, 25, 25), cv2.FILLED)
-    y = 23
-    for line in text_lines:
-        cv2.putText(out, line, (10, y), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
-        y += 25
+def add_count_header(image: np.ndarray, germinated: int, not_germinated: int,
+                     inconclusive: int) -> np.ndarray:
+    """Acrescenta as contagens acima da foto e mantém as marcações visíveis."""
+    width = image.shape[1]
+    size = max(16, min(64, width // 48))
+    font = ImageFont.load_default(size=size)
+    labels = [
+        (f"Germinadas: {germinated}", "#91e49e"),
+        (f"Não germinadas: {not_germinated}", "#ffa49e"),
+        (f"Inconclusivas: {inconclusive}", "#ffe48a"),
+        (f"Total: {germinated + not_germinated + inconclusive}", "white"),
+    ]
+    pad = size // 2
+    width = max(width, 2 * pad + max(int(np.ceil(font.getlength(s))) for s, _ in labels))
+    x = y = pad
+    line_height = size + pad
+    positions = []
+    for label, color in labels:
+        length = int(np.ceil(font.getlength(label)))
+        if x > pad and x + length + pad > width:
+            x = pad
+            y += line_height
+        positions.append(((x, y), label, color))
+        x += length + size
+    height = y + line_height
+    panel = Image.new("RGB", (width, height), "#191919")
+    draw = ImageDraw.Draw(panel)
+    for position, label, color in positions:
+        draw.text(position, label, font=font, fill=color, anchor="lt")
+    out = cv2.copyMakeBorder(image, height, 0, 0, width - image.shape[1], cv2.BORDER_CONSTANT)
+    out[:height] = cv2.cvtColor(np.asarray(panel), cv2.COLOR_RGB2BGR)
     return out
 
 

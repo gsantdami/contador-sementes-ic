@@ -17,6 +17,7 @@ from src.germination.config import GermitestConfig
 from src.germination.evaluation import read_manifest
 from src.germination.io import load_bgr, resize_to_max, save_image
 from src.germination.pipelines.germitest import GermitestPipeline
+from src.germination.visualization import add_count_header
 
 
 DATA = Path("dataset/germination")
@@ -388,7 +389,9 @@ def run_image(path, roi, calibration, output, interactive=False):
         x, y, width, height = roi
         cv2.rectangle(canvas, (x, y), (x + width - 1, y + height - 1), (255, 120, 0), 2)
     output.mkdir(parents=True, exist_ok=True)
-    save_image(output / f"{path.stem}_piloto.jpg", canvas)
+    marked = add_count_header(canvas, counts["germinated"], counts["not_germinated"],
+                              counts["inconclusive"])
+    save_image(output / f"{path.stem}_piloto.jpg", marked)
     (output / f"{path.stem}_piloto.json").write_text(json.dumps(result, indent=2), encoding="utf8")
     print(json.dumps({k: v for k, v in result.items() if k != "objects"}, ensure_ascii=False))
 

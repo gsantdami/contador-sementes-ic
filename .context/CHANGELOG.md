@@ -1,5 +1,7 @@
 # Alterações recentes
 
+- As imagens marcadas do germitest e do piloto exibem as três contagens e o total em uma faixa acima da foto. No piloto, as contagens respeitam a região selecionada.
+
 - 2026-11-28: descrições de arquivos e funções simplificadas em português e comentários de implementação removidos.
 
 - 2026-11-09: inspecionado estado inicial: `AGENTS.md` modificado e

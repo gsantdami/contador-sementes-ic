@@ -7,7 +7,7 @@ from pathlib import Path
 from src.germination.io import save_image
 from src.germination.pipelines.germitest import GermitestPipeline
 from src.germination.config import GermitestConfig
-from src.germination.visualization import make_focus_grid
+from src.germination.visualization import add_count_header, make_focus_grid
 
 
 def main(argv=None) -> int:
@@ -31,7 +31,9 @@ def main(argv=None) -> int:
     (args.output / f"{stem}_germination.json").write_text(
         json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8"
     )
-    save_image(args.output / f"{stem}_germination.png", result.visualization)
+    marked = add_count_header(result.visualization, result.germinated,
+                              result.not_germinated, result.inconclusive)
+    save_image(args.output / f"{stem}_germination.png", marked)
     save_image(args.output / f"{stem}_steps.png", pipeline.steps_grid(result))
     save_image(args.output / f"{stem}_focus.png", make_focus_grid(
         result.intermediates["1. Original"], result.visualization, result.seeds
