@@ -1,17 +1,4 @@
-"""Compila os rótulos visuais preliminares de ``Ensaio piloto`` e gera cartões de revisão.
-
-Entradas:
-* ``dataset/germination/ensaio_piloto_meta.csv``       — ``image,rel_path,timepoint,plate_label``
-* ``results/labeling/ensaio_piloto/candidates.csv``    — ``timepoint,image,rel_path,candidate,x,y,area``
-* ``dataset/germination/ensaio_piloto_labels_raw.csv`` — ``image,candidate,x,y,label,note``
-
-Saídas:
-* ``dataset/germination/ensaio_piloto_seed_labels.csv``
-* ``dataset/germination/ensaio_piloto_manifest_counts.csv``
-* ``results/labeling/ensaio_piloto/review/<timepoint>_<stem>_review.jpg``
-
-Uso: python -m experiments.labeling.compile_pilot_labels
-"""
+"""Reúne os rótulos do ensaio piloto e gera imagens para revisão."""
 
 import csv
 import random
@@ -56,7 +43,7 @@ def normalize_plate_label(raw_label: str) -> str:
 
 
 def assign_original_ids_and_splits(meta_rows: list[dict]) -> dict[str, dict]:
-    """Atribui ``original_id`` por tampa normalizada e faz split ~70/30 sem vazamento."""
+    """Agrupa as fotos pela identificação da tampa e separa os ensaios em desenvolvimento e teste."""
     enriched = {}
     unique_groups = set()
     for row in meta_rows:

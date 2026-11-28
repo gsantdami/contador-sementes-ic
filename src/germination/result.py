@@ -1,4 +1,4 @@
-"""Estruturas de dados do resultado do verificador de germinação."""
+"""Organiza as contagens e os resultados de germinação de cada semente."""
 
 from dataclasses import dataclass, field
 from enum import Enum
@@ -15,15 +15,14 @@ class SeedStatus(str, Enum):
 
 @dataclass
 class SeedState:
-    """Estado de uma semente detectada."""
 
     id: int
     status: SeedStatus
     reason: str
-    centroid: Tuple[float, float]          # (x, y) na resolução de trabalho
-    bbox: Tuple[int, int, int, int]        # (x, y, w, h)
+    centroid: Tuple[float, float]
+    bbox: Tuple[int, int, int, int]
     area: float
-    length_px: float                       # eixo maior do retângulo mínimo
+    length_px: float
     protrusion_extent_px: float = 0.0
     protrusion_ratio: float = 0.0
     protrusion_area: int = 0
@@ -49,13 +48,12 @@ class SeedState:
 
 @dataclass
 class GerminationResult:
-    """Resultado completo para uma imagem."""
 
     assay_type: str
     seeds: List[SeedState]
     rejected_candidates: List[Dict[str, Any]]
     unassigned_structures: int
-    scale: float                            # fator aplicado à imagem original
+    scale: float
     intermediates: Dict[str, np.ndarray] = field(default_factory=dict)
     visualization: Optional[np.ndarray] = None
     diagnostics: Dict[str, Any] = field(default_factory=dict)
@@ -82,10 +80,7 @@ class GerminationResult:
 
     @property
     def germination_percent(self) -> Optional[float]:
-        """G / (G + N) * 100 considerando apenas sementes classificadas com segurança.
-
-        Retorna ``None`` quando não há nenhuma semente conclusiva.
-        """
+        """Calcula a porcentagem de germinação entre as sementes com classificação conclusiva."""
         conclusive = self.germinated + self.not_germinated
         if conclusive == 0:
             return None
@@ -93,7 +88,7 @@ class GerminationResult:
 
     @property
     def germination_percent_bounds(self) -> Optional[Tuple[float, float]]:
-        """Intervalo [G/T, (G+I)/T] * 100: inconclusivas todas negativas / positivas."""
+        """Calcula a porcentagem mínima e máxima de germinação considerando as sementes inconclusivas."""
         if self.total == 0:
             return None
         low = 100.0 * self.germinated / self.total

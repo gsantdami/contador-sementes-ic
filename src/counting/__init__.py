@@ -1,5 +1,4 @@
-"""Seed counting and filtering module.
-"""
+"""Filtra as regiões detectadas e conta as sementes."""
 
 from .counter import SeedCounter, CountingResult
 

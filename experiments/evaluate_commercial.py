@@ -1,4 +1,4 @@
-"""Compara a contagem de germinadas com a amostra comercial anotada."""
+"""Compara as contagens de germinação com as anotações das plantas comerciais."""
 import argparse
 import csv
 import json

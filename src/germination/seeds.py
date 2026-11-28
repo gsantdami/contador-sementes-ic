@@ -1,10 +1,4 @@
-"""Detecção do núcleo (corpo) das sementes.
-
-A semente é detectada pelo seu corpo compacto. Radículas são estruturas
-finas que, em geral, não passam no limiar forte de escurecimento ('dark') ou
-são removidas pela abertura morfológica ('chromatic'). Assim, o núcleo da
-semente pode ser comparado com as estruturas anexadas a ele.
-"""
+"""Localiza o corpo das sementes na imagem."""
 
 from dataclasses import dataclass
 from typing import Any, Dict, List, Tuple
@@ -41,15 +35,12 @@ def seed_candidate_mask(
     if mode == "dark":
         cand = (maps.darkness > dark_threshold).astype(np.uint8) * 255
     elif mode == "chromatic":
-        # EXPERIMENTAL: sementes claras/amareladas (ex.: pepino). A abertura
-        # com disco remove estruturas mais finas que a semente (radículas).
         cand = (maps.chroma > chroma_threshold).astype(np.uint8) * 255
         cand = cv2.morphologyEx(cand, cv2.MORPH_OPEN, _disk(max(1, chroma_open_px // 2)))
     else:
         raise ValueError(f"seed_mode inválido: {mode!r} (use 'dark' ou 'chromatic')")
     cand[roi == 0] = 0
     cand[exclusion > 0] = 0
-    # Fechamento pequeno + preenchimento: reflexos internos da semente.
     cand = cv2.morphologyEx(cand, cv2.MORPH_CLOSE, _disk(1))
     cand = fill_holes(cand)
     return cand
@@ -74,11 +65,7 @@ def detect_seed_cores(
     min_solidity: float,
     cluster_area_ratio: float,
 ) -> Tuple[np.ndarray, List[SeedCandidate], List[Dict[str, Any]]]:
-    """Filtra os componentes candidatos por área e forma.
-
-    Retorna (imagem de rótulos das sementes aceitas, sementes, rejeitados).
-    Os rótulos da imagem coincidem com ``SeedCandidate.label`` (1..N).
-    """
+    """Filtra por área e forma as regiões que podem ser corpos de sementes."""
     n, labels, stats, cents = cv2.connectedComponentsWithStats(candidate_mask, connectivity=8)
     seed_labels = np.zeros(labels.shape, np.int32)
     seeds: List[SeedCandidate] = []
@@ -88,7 +75,7 @@ def detect_seed_cores(
         x, y, w, h = (int(v) for v in stats[i, :4])
         info = {"centroid": [round(float(cents[i][0]), 1), round(float(cents[i][1]), 1)], "area": area}
         if area < min_area:
-            continue  # ruído: não registrado individualmente (muitos pontos)
+            continue
         if area > max_area:
             rejected.append({**info, "reason": "area_above_max"})
             continue
@@ -120,13 +107,7 @@ def detect_unified_seeds(
     cfg: Any,
     bgr: np.ndarray = None,
 ) -> Tuple[np.ndarray, List[SeedCandidate], List[Dict[str, Any]], np.ndarray, np.ndarray, str]:
-    """Combina detecção de núcleos escuros, plântulas verdes desenvolvidas e sementes cromáticas.
-
-    Separa a semente da radícula usando o princípio físico de que a radícula é mais
-    clara (maior L* / lightness) e mais fina que o núcleo da semente ou cotilédone.
-
-    Retorna ``(seed_labels, seeds, rejected, candidate_mask, shaved_mask, mode_used)``.
-    """
+    """Localiza sementes escuras, sementes claras e plântulas desenvolvidas."""
     if cfg.seed_mode not in ("auto", "dark", "chromatic"):
         raise ValueError(f"seed_mode inválido: {cfg.seed_mode!r}")
 
@@ -149,12 +130,10 @@ def detect_unified_seeds(
         else maps.background_l - maps.darkness + maps.lightness
     )
 
-    # 1. Núcleos escuros (com separação de apêndices finos escuros fundidos ao corpo)
     cand_dark = seed_candidate_mask(
         maps, roi, exclusion, "dark",
         cfg.seed_dark_threshold, cfg.seed_chroma_threshold, cfg.seed_chroma_open_px,
     )
-    # Recupera sementes marrom-escuras compactas que possuam radícula clara adjacente
     brown_cand = ((maps.darkness > 17.0) & (maps.chroma > 6.5) & valid).astype(np.uint8) * 255
     brown_cand = cv2.morphologyEx(brown_cand, cv2.MORPH_OPEN, _disk(1))
     brown_cand = cv2.morphologyEx(brown_cand, cv2.MORPH_CLOSE, _disk(1))
@@ -231,7 +210,6 @@ def detect_unified_seeds(
     if cfg.seed_mode == "dark":
         return seed_labels, seeds, rejected, cand_dark, shaved_mask, "dark"
 
-    # Estruturas já conectadas a núcleos escuros substanciais (evita que cascas minúsculas bloqueiem plântulas)
     large_dark_mask = np.isin(seed_labels, [s.label for s in seeds if s.area >= 45])
     struct_union = cv2.morphologyEx(
         (((maps.chroma > 8.5) | (maps.darkness > 12.0)) & valid).astype(np.uint8) * 255,
@@ -243,7 +221,6 @@ def detect_unified_seeds(
         cv2.dilate((seed_labels > 0).astype(np.uint8) * 255, _disk(8)) > 0
     )
 
-    # 2. Plântulas desenvolvidas com cotilédones verdes/amarelados (raio moderado para não fundir plantas vizinhas)
     max_dark_area = max((s.area for s in seeds), default=0.0)
     if maps.yellowness is not None and maps.greenness is not None:
         yg = ((maps.yellowness > 14.0) & (maps.greenness > 5.0) & valid & (~dark_occupied)).astype(np.uint8) * 255
@@ -300,7 +277,6 @@ def detect_unified_seeds(
         mode_used = "chromatic" if not (cand_dark > 0).any() else "dark+chromatic"
         return seed_labels, seeds, rejected, cv2.bitwise_or(cand_dark, yg), shaved_mask, mode_used
 
-    # 3. Sementes cromáticas claras (ex.: pepino) ou plântulas amareladas sem tegumento (ex.: alface 21d)
     median_dark = float(np.median([s.area for s in seeds])) if seeds else 0.0
     if not seeds:
         cand_chr = seed_candidate_mask(
@@ -338,7 +314,6 @@ def detect_unified_seeds(
         else:
             if length < 14.0:
                 continue
-            # Cotilédone amarelo com hipocótilo/radícula mais clara (L_radicula > L_cotiledone)
             full_comp = clab == i
             cot_L = float(np.percentile(L_full[full_comp], 35))
             dil_c = cv2.dilate(full_comp.astype(np.uint8) * 255, _disk(4)) > 0
@@ -358,8 +333,6 @@ def detect_unified_seeds(
         )
         added_chr = True
 
-    # 4. Sementes claras acromáticas: impede que uma radícula clara conectada a uma semente
-    # já detectada (L_radicula > L_semente) seja promovida a uma segunda semente!
     rad_bridge = cv2.morphologyEx(
         (((maps.chroma > 5.0) | (maps.lightness > 2.5)) & valid).astype(np.uint8) * 255,
         cv2.MORPH_CLOSE, _disk(3),

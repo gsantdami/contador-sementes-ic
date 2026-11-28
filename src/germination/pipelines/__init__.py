@@ -1,1 +1,1 @@
-"""Pipeline de germinação em papel germitest."""
+"""Analisa a germinação em papel germitest."""

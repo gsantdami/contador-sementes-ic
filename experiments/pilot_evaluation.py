@@ -1,4 +1,4 @@
-"""Avalia o ensaio piloto por foto. Consulte --help para usar outra pasta ou uma ROI."""
+"""Avalia a contagem de germinadas em fotos do ensaio piloto."""
 
 import argparse
 import csv
@@ -36,7 +36,7 @@ def count_error(expected, predicted):
 
 
 def match(candidates, labels, scale):
-    """Pareamento um a um, pelo par mais próximo, até 16 px na escala de trabalho."""
+    """Associa cada detecção à anotação mais próxima a menos de 16 pixels, sem repetir pares."""
     distances = sorted(
         (np.hypot(c["x"] - int(r["x"])*scale, c["y"] - int(r["y"])*scale), i, j)
         for i, c in enumerate(candidates) for j, r in enumerate(labels)
@@ -196,7 +196,7 @@ def load_samples(folder, *, photometric=False, contrast=False):
 
 
 def evaluation_partitions(samples):
-    """Cada foto de desenvolvimento é avaliada fora de seu grupo de treino."""
+    """Separa os ensaios usados para calibrar o modelo dos usados para avaliá-lo."""
     development = [key for key,sample in samples.items() if sample["manifest"]["split"]=="development"]
     groups = sorted({samples[k]["manifest"]["original_id"] for k in development})
     random.Random(417).shuffle(groups)
@@ -240,7 +240,7 @@ def inside_roi(x, y, roi):
 
 
 def select_region(original):
-    """Converte os cantos arrastados no preview para a resolução da fotografia."""
+    """Converte a seleção feita na prévia para as coordenadas da foto original."""
     h, w = original.shape[:2]
     scale = min(1, 1000 / w, 700 / h)
     preview = cv2.resize(original, (max(1, round(w*scale)), max(1, round(h*scale))),
@@ -270,7 +270,6 @@ def _detect_pilot_on_region(crop_bgr, roi_in_crop, models):
         rect_mask[max(0, ry):min(h_s, ry + max(1, rh)), max(0, rx):min(w_s, rx + max(1, rw))] = 255
         disc_mask, _ = detect_paper_roi_discs(image)
         overlap = cv2.bitwise_and(rect_mask, disc_mask)
-        # Se a ROI contém o disco de papel da placa de Petri, exclui os cantos escuros da bancada/borda!
         roi_mask = overlap if np.count_nonzero(overlap) >= 0.15 * max(1, np.count_nonzero(rect_mask)) else rect_mask
     version = models.get("version", 1)
     if version == 3:
@@ -284,9 +283,7 @@ def _detect_pilot_on_region(crop_bgr, roi_in_crop, models):
 
 
 def infer_region(original, roi, models):
-    """Executa detecção na imagem (ou recorte da ROI selecionada) unificando
-    o ensaio piloto (aquênios escuros alongados) e plantas comerciais em germitest.
-    """
+    """Conta as sementes germinadas na foto inteira ou na região selecionada."""
     h, w = original.shape[:2]
     if roi is not None:
         rx, ry, rw, rh = roi
@@ -304,7 +301,6 @@ def infer_region(original, roi, models):
 
     pilot_objs, pilot_cands, p_scale = _detect_pilot_on_region(crop_bgr, roi_in_crop, models)
 
-    # Morfologia característica dos aquênios alongados em bastão do ensaio piloto
     accepted_ids = {obj["candidate"] for obj in pilot_objs}
     accepted_views = [
         (pilot_cands[i]["views"][0] if "views" in pilot_cands[i] else pilot_cands[i])

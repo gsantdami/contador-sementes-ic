@@ -1,18 +1,4 @@
-"""Main CLI executable for Seed Counter.
-
-Usage Examples:
-    # 1. Generate synthetic demonstration sample and run:
-    python -m src.main --generate-sample
-
-    # 2. Process an image using Otsu thresholding + Morphology (V2):
-    python -m src.main --input dataset/raw/synthetic_sample.png
-
-    # 3. Process with Watershed separation for touching seeds (V3):
-    python -m src.main --input dataset/raw/synthetic_sample.png --watershed
-
-    # 4. Process all images in a directory:
-    python -m src.main --input dataset/raw/ --output results/
-"""
+"""Executa o contador de sementes pela linha de comando."""
 
 import argparse
 import json
@@ -148,7 +134,7 @@ def process_single_image(
     output_dir: Path,
     save_steps: bool = True,
 ) -> PipelineResult:
-    """Processes a single image file through the pipeline and saves outputs."""
+    """Conta as sementes de uma foto e salva os resultados."""
     print(f"\n[+] Processing: {image_path.name}")
     result = pipeline.process(image_path)
     print(result.summary())
@@ -156,22 +142,18 @@ def process_single_image(
     output_dir.mkdir(parents=True, exist_ok=True)
     base_name = image_path.stem
 
-    # 1. Save annotated detection image
     annotated_path = output_dir / f"{base_name}_detected.png"
     save_image(annotated_path, result.visualization)
     print(f"    -> Saved detection: {annotated_path}")
 
-    # 2. Save intermediate summary grid
     if save_steps and result.summary_grid is not None:
         grid_path = output_dir / f"{base_name}_steps_grid.png"
         save_image(grid_path, result.summary_grid)
         print(f"    -> Saved pipeline stages: {grid_path}")
 
-    # 3. Save binary mask
     mask_path = output_dir / f"{base_name}_mask.png"
     save_image(mask_path, result.mask)
 
-    # 4. Save metadata JSON
     meta_path = output_dir / f"{base_name}_metrics.json"
     serializable_seeds = [
         {
@@ -200,7 +182,6 @@ def process_single_image(
 def main() -> None:
     args = parse_args()
 
-    # If --generate-sample is requested or no input is given and raw dataset is empty
     sample_path = Path("dataset/raw/sample_seeds.png")
     if args.input is None:
         if args.generate_sample or not sample_path.exists():
@@ -243,7 +224,6 @@ def main() -> None:
             json.dump({"ground_truth_count": gt_count, "metadata": gt_meta}, f, indent=2)
         print(f"    -> Saved synthetic sample: {sample_path} (Ground Truth Count: {gt_count})")
 
-    # Configure pipeline according to command-line parameters
     config = PipelineConfig(
         apply_blur=True,
         blur_ksize=args.blur_ksize,
@@ -263,7 +243,6 @@ def main() -> None:
     pipeline = SeedCounterPipeline(config=config)
     output_dir = Path(args.output)
 
-    # Resolve target image paths
     input_path = Path(args.input)
     if not input_path.exists():
         print(f"[!] Error: Specified input path does not exist: {input_path}", file=sys.stderr)

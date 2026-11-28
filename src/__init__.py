@@ -1,4 +1,3 @@
-"""Seed Counter - Digital Image Processing package for seed detection and counting.
-"""
+"""Detecta e conta sementes em fotografias."""
 
 __version__ = "0.1.0"

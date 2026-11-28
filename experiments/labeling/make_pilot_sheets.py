@@ -1,18 +1,4 @@
-"""Gera folhas de rotulagem visual para as fotos de ``Ensaio piloto``.
-
-Escaneia ``plantasComerciais-teste-germinacao/Ensaio piloto/`` (``48H`` e ``72H``),
-deduplica arquivos idênticos por hash MD5 (registrando duplicatas em
-``dataset/germination/ensaio_piloto_duplicates.csv``) e aplica um detector
-permissivo de sementes escuras em discos de papel-filtro dentro de placas de Petri.
-
-Saídas:
-* ``results/labeling/ensaio_piloto/<timepoint>_<stem>_overview.jpg``
-* ``results/labeling/ensaio_piloto/<timepoint>_<stem>_crops.jpg``
-* ``results/labeling/ensaio_piloto/candidates.csv``
-* ``dataset/germination/ensaio_piloto_duplicates.csv``
-
-Uso: python -m experiments.labeling.make_pilot_sheets
-"""
+"""Gera folhas para marcar as sementes nas fotos do ensaio piloto."""
 
 import csv
 import hashlib
@@ -43,12 +29,11 @@ def md5_of(path: Path) -> str:
 
 
 def collect_canonical_images():
-    """Retorna (lista_canonica, lista_duplicatas) ordenadas por pasta e nome."""
+    """Lista as fotos únicas e as duplicadas em ordem de pasta e nome."""
     all_files = sorted(
         p for p in PILOT_ROOT.rglob("*")
         if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png"}
     )
-    # Processar nomes sem " (1)" primeiro para escolhê-los como canônicos
     ordered_for_dedup = sorted(all_files, key=lambda p: ("(" in p.name, p.as_posix()))
     seen_hashes: dict[str, Path] = {}
     canonical = []
@@ -70,7 +55,7 @@ def collect_canonical_images():
 
 
 def detect_paper_roi_discs(bgr: np.ndarray):
-    """Segmenta discos brancos/rosados de papel-filtro e preenche buracos internos."""
+    """Localiza os discos de papel-filtro e preenche os espaços internos."""
     h, w = bgr.shape[:2]
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
     paper = ((hsv[:, :, 1] < 115) & (hsv[:, :, 2] > 110)).astype(np.uint8) * 255
@@ -97,7 +82,7 @@ def detect_paper_roi_discs(bgr: np.ndarray):
 
 
 def detect_candidates(bgr: np.ndarray):
-    """Detecta candidatos escuros sobre os discos de papel-filtro."""
+    """Localiza possíveis sementes escuras nos discos de papel-filtro."""
     roi_inner, n_discs = detect_paper_roi_discs(bgr)
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
     bg = cv2.GaussianBlur(gray, (51, 51), 0)

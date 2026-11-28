@@ -24,7 +24,6 @@ class PaleSeedTest(unittest.TestCase):
 
     def test_bright_radicle_on_yellow_seed_is_not_counted_as_second_seed(self):
         image = np.full((220, 280, 3), 205, np.uint8)
-        # Semente amarelada (menor L*) com radícula branca mais clara (maior L*) anexada
         cv2.ellipse(image, (130, 120), (14, 8), 0, 0, 360, (120, 178, 215), -1)
         cv2.ellipse(image, (152, 112), (9, 4), -20, 0, 360, (232, 235, 238), -1)
         cv2.line(image, (141, 117), (164, 108), (232, 235, 238), 3)

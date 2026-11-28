@@ -1,5 +1,4 @@
-"""Object detection module: Connected Components, Contours, and Watershed separation.
-"""
+"""Detecta sementes e separa as que estão encostadas."""
 
 from .components import (
     detect_seeds_connected_components,

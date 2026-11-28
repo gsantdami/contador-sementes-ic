@@ -1,4 +1,4 @@
-"""Reproduzir a auditoria de pontos visuais e os histogramas de desenvolvimento."""
+"""Compara as marcações de radículas e gera histogramas das fotos."""
 import argparse
 import csv
 import json
@@ -33,7 +33,6 @@ def compare(labels, directory):
 
 
 def histogram(photo, output):
-    # Pequenas amostras visuais na foto do pepino. Coordenadas na imagem original.
     samples = {"Papel": [(620, 238), (760, 368), (682, 552)],
                "Semente": [(614, 214), (734, 363), (717, 550)],
                "Radícula": [(618, 197), (719, 531), (693, 515)]}

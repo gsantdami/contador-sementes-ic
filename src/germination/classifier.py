@@ -1,25 +1,4 @@
-"""Regra de decisão germinada / não germinada / inconclusiva.
-
-Critério experimental (informado pelo usuário): "protrusão visível de
-radícula (qualquer estrutura saindo da semente)".
-
-Como "visível" depende da resolução e do ruído da imagem, a decisão usa uma
-faixa de sensibilidade (parâmetros de DETECÇÃO, não biológicos):
-
-* ratio = extent / comprimento da semente
-* ratio >= germinated_min_ratio e extent >= germinated_min_extent_px -> germinada
-* ratio <= not_germinated_max_ratio                                   -> não germinada
-* entre os dois                                                        -> inconclusiva
-
-Situações em que a associação estrutura→semente não é segura também viram
-inconclusivas (não se força decisão):
-
-* possível agrupamento de sementes (área muito acima da mediana);
-* estrutura compartilhada por mais de uma semente, quando ela é o que faria a
-  semente ser classificada como germinada;
-* semente encostada na borda da ROI ou em objeto excluído, sem protrusão
-  visível (a radícula pode estar escondida/cortada).
-"""
+"""Classifica a germinação de cada semente pela estrutura ligada a ela."""
 
 from src.germination.config import GermitestConfig
 from src.germination.result import SeedStatus
@@ -28,7 +7,7 @@ from src.germination.structures import Protrusion
 
 
 def classify_seed(seed: SeedCandidate, prot: Protrusion, near_border: bool, cfg: GermitestConfig, evidence=None):
-    """Retorna (status, motivo, ratio)."""
+    """Devolve o estado de germinação, o motivo e o comprimento relativo da estrutura."""
     if getattr(seed, "is_seedling", False):
         ratio = (evidence["geodesic_px"] if evidence else prot.extent_px) / max(seed.length_px, 1.)
         if near_border and seed.area < 400:

@@ -1,5 +1,4 @@
-"""Unit tests for the SeedCounter filtering and statistics logic.
-"""
+"""Testa os filtros e as estatísticas da contagem de sementes."""
 
 import unittest
 from src.counting.counter import SeedCounter
@@ -9,9 +8,9 @@ class TestCounter(unittest.TestCase):
     def test_seed_counter_filtering(self):
         candidates = [
             {"id": 1, "area": 150.0, "circularity": 0.8},
-            {"id": 2, "area": 10.0, "circularity": 0.5},   # Under min_area
+            {"id": 2, "area": 10.0, "circularity": 0.5},
             {"id": 3, "area": 250.0, "circularity": 0.85},
-            {"id": 4, "area": 2000.0, "circularity": 0.9}, # Over max_area
+            {"id": 4, "area": 2000.0, "circularity": 0.9},
         ]
 
         counter = SeedCounter(min_area=50.0, max_area=1000.0)

@@ -24,7 +24,7 @@ class TestRootTracing(unittest.TestCase):
         cfg = GermitestConfig()
         score = np.zeros(core.shape, np.float32)
         score[44:47, 38:120] = cfg.root_weak + 0.1
-        score[30:33, 38:50] = 7  # componente separado
+        score[30:33, 38:50] = 7
         valid = np.ones(core.shape, bool)
         _, owner, _, _ = trace_radicles(labels, seeds, score, valid, cfg)
         self.assertFalse(owner.any())

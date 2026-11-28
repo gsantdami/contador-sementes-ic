@@ -1,4 +1,4 @@
-"""Medidas de forma e contraste para o ensaio piloto, com lado maior de 1280 px."""
+"""Mede a forma e o contraste das sementes no ensaio piloto."""
 
 import cv2
 import numpy as np
@@ -15,7 +15,7 @@ END_FIELDS = ("root4", "root8", "root14", "ridge3", "ridge6", "light4", "light7"
 
 
 def bilateral_ridge(smooth):
-    """Resposta positiva quando uma linha clara tem duas margens mais escuras."""
+    """Destaca linhas claras com margens mais escuras dos dois lados."""
     ridge = np.zeros_like(smooth)
     padded = cv2.copyMakeBorder(smooth, 8, 8, 8, 8, cv2.BORDER_REPLICATE)
     h, w = smooth.shape
@@ -49,7 +49,7 @@ def measure_attachment(radius, zone, contrast, ridge, width, end):
 
 
 def measure_rays(tip, axis, smooth, color, end):
-    """Amostra 25 raios de 15 px e compara cada um com seus dois flancos."""
+    """Compara o brilho ao longo de cada direção com o brilho nas laterais."""
     angles = np.linspace(-2.15, 2.15, 25) + np.arctan2(axis[1], axis[0])
     along = np.column_stack((np.cos(angles), np.sin(angles)))
     normal = along[:, ::-1] * [-1, 1]
@@ -92,7 +92,6 @@ def root_scores(gray, contour, center, axis, projections, width, image):
     local = contour - np.array([left, top], np.int32)
     body = np.zeros(patch.shape, np.uint8)
     cv2.drawContours(body, [local], -1, 1, -1)
-    # Excluir o corpo da média local evita um halo claro artificial.
     valid = (cv2.dilate(body, np.ones((5, 5), np.uint8)) == 0).astype(np.float32)
     smooth = cv2.GaussianBlur(patch, (0, 0), 1.2)
     background = cv2.GaussianBlur(patch * valid, (0, 0), 8) / np.maximum(
@@ -163,7 +162,6 @@ def measure_candidates(image, roi_mask=None):
         bgr = np.median(image[yy+y, xx+x], axis=0)
         normal = axes[:,0]
         flanks = []
-        # Mede as duas margens do terço central do núcleo.
         for sign in (-1,1):
             sample = center + np.linspace(-.19,.19,9)[:,None]*length*axis + sign*(width+5)*normal
             xs,ys = np.rint(sample).astype(int).T
@@ -183,10 +181,7 @@ def measure_candidates(image, roi_mask=None):
 
 
 def measure_clean_radicle(image, groups, roi_mask=None):
-    """Diferencia a radícula do fundo local (crista bilateral em cinza+azul com
-    flancos livres de aristas escuras) e separa a semente escura da radícula clara
-    (I_radicula > I_semente + 30 com protrusão radial >= 4.2 px).
-    """
+    """Procura uma radícula mais clara que a semente e que o fundo ao redor."""
     if not groups:
         return
     roi = roi_mask if roi_mask is not None else detect_paper_roi_discs(image)[0]
@@ -247,7 +242,6 @@ def measure_clean_radicle(image, groups, roi_mask=None):
         local_halo_g = cv2.GaussianBlur(gray * w_nd, (0, 0), 4.0) / np.maximum(cv2.GaussianBlur(w_nd, (0, 0), 4.0), 1e-3)
         local_halo_b = cv2.GaussianBlur(blue * w_nd, (0, 0), 4.0) / np.maximum(cv2.GaussianBlur(w_nd, (0, 0), 4.0), 1e-3)
 
-        # Preenche o interior da semente com o halo local para separar semente e radícula sem sangramento escuro
         g_inp = cv2.GaussianBlur(np.where(body > 0, local_halo_g, gray), (0, 0), 0.75)
         b_inp = cv2.GaussianBlur(np.where(body > 0, local_halo_b, blue), (0, 0), 0.75)
 

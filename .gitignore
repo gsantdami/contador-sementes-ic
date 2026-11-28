@@ -1,26 +1,22 @@
-# Byte-compiled / optimized / DLL files
+# Define quais arquivos e pastas o Git deve ignorar.
 __pycache__/
 *.py[cod]
 *$py.class
 
-# Virtual environments
 .venv/
 venv/
 ENV/
 env/
 
-# IDE & OS
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 
-# Results / Artifacts (keep results folder with .gitkeep if desired)
 results/*.png
 results/*.json
 !results/.gitkeep
 
-# Imagens de entrada e de resultados, em qualquer pasta
 *.[jJ][pP][eE][gG]
 *.[jJ][pP][gG]
 *.[pP][nN][gG]

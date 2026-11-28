@@ -1,11 +1,4 @@
-"""Avaliação de contagens por imagem de germitest, separadas por conjunto.
-
-O CSV de entrada deve ter: image, original_id, split, germinated,
-not_germinated. ``original_id`` identifica o ensaio fotografado e impede que
-imagens do mesmo ensaio apareçam em conjuntos diferentes. Métricas por
-semente (precisão/recovação/F1) exigem anotações de instância e não podem ser
-inferidas apenas destas contagens.
-"""
+"""Compara a contagem de cada foto com a referência."""
 
 import argparse
 import csv

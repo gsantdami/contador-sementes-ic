@@ -1,4 +1,4 @@
-"""Rastreamento de cristas claras ou cromáticas ligadas ao corpo da semente."""
+"""Rastreia as radículas ligadas às sementes."""
 
 from heapq import heappop, heappush
 from math import hypot
@@ -10,7 +10,7 @@ from src.germination.structures import Protrusion
 
 
 def ridge_response(maps, scales, shaved_mask=None, *, pale=False):
-    """Resposta direcional da Hessiana, ponderada pela coerência transversal."""
+    """Destaca linhas finas que podem corresponder a radículas."""
     luminance = maps.lightness - maps.darkness
     chroma_boost = maps.chroma * 1.55 + (maps.greenness * 0.8 if getattr(maps, "greenness", None) is not None else 0)
     dark_chr = np.where(
@@ -19,7 +19,6 @@ def ridge_response(maps, scales, shaved_mask=None, *, pale=False):
         0.0,
     ).astype(np.float32)
     best = np.zeros_like(luminance)
-    # Nos núcleos claros, o reforço de croma e sombras também realça a trama.
     channels = ((luminance, 1.), (maps.chroma, 4.)) if pale else (
         (luminance, 0.8), (chroma_boost, 4.2), (dark_chr, 4.6))
     for channel, min_val in channels:
@@ -41,7 +40,7 @@ def ridge_response(maps, scales, shaved_mask=None, *, pale=False):
 
 
 def thin(mask):
-    """Afinamento de Zhang–Suen em duas subiterações até estabilizar."""
+    """Afina as regiões da máscara até obter linhas centrais."""
     padded = np.pad(mask.astype(np.uint8), 1)
     core = padded[1:-1, 1:-1]
     ring = (padded[:-2, 1:-1], padded[:-2, 2:], padded[1:-1, 2:],
@@ -64,7 +63,7 @@ def thin(mask):
 
 
 def longest_path(mask, distance):
-    """Maior caminho mínimo sobre o esqueleto a partir do contato proximal."""
+    """Encontra o ponto mais distante do contato com a semente ao longo da linha central."""
     skeleton = thin(mask)
     if not skeleton.any():
         return 0., np.zeros_like(mask), 0.
@@ -112,7 +111,6 @@ def ellipse_error(core):
 def attached_regions(weak, allowed, distance, pale):
     masks = [weak]
     if pale:
-        # Conserva o traçado original e permite uma falha curta de contraste.
         disk = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
         closed = cv2.morphologyEx(weak.astype(np.uint8), cv2.MORPH_CLOSE, disk)
         masks.append(allowed & (closed != 0))
@@ -168,7 +166,6 @@ def trace_radicles(labels, seeds, response, valid, cfg, *, pale_labels=(), pale_
                     continue
                 if extent < 4.5 and length > 1.8 * extent:
                     continue
-                # Reconstruir apenas o ramo principal e sua largura local.
                 half_width = max(1, min(4, round(area / length / 2)))
                 disk = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2*half_width+1,)*2)
                 support = part & (cv2.dilate(path, disk) > 0)

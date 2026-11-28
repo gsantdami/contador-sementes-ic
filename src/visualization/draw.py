@@ -1,8 +1,4 @@
-"""Module responsible for visual inspection, debugging, and academic reporting.
-
-Renders detected seeds, centroids, contours, numbers, and generates multi-panel
-grids of intermediate pipeline stages for transparent, explainable analysis.
-"""
+"""Desenha as detecções e monta imagens para comparar as etapas da contagem."""
 
 from typing import List, Dict, Any, Optional
 import cv2
@@ -16,24 +12,12 @@ def draw_seed_detections(
     draw_bboxes: bool = True,
     draw_centroids: bool = True,
     draw_labels: bool = True,
-    seed_color: tuple[int, int, int] = (0, 255, 0),        # Green for contours
-    bbox_color: tuple[int, int, int] = (255, 100, 0),      # Blue for bbox
-    centroid_color: tuple[int, int, int] = (0, 0, 255),    # Red for centroid
-    text_color: tuple[int, int, int] = (255, 255, 255),    # White text
+    seed_color: tuple[int, int, int] = (0, 255, 0),
+    bbox_color: tuple[int, int, int] = (255, 100, 0),
+    centroid_color: tuple[int, int, int] = (0, 0, 255),
+    text_color: tuple[int, int, int] = (255, 255, 255),
 ) -> np.ndarray:
-    """Renders seed annotations over the original image.
-
-    Args:
-        image: Original BGR image (HxWxC).
-        seeds: List of accepted seed dictionaries with 'bbox', 'centroid', 'id', etc.
-        draw_contours: Whether to draw perimeter contours.
-        draw_bboxes: Whether to draw bounding boxes.
-        draw_centroids: Whether to mark centroid coordinates.
-        draw_labels: Whether to label each seed with its identifier number.
-
-    Returns:
-        np.ndarray: Annotated BGR visualization image.
-    """
+    """Marca as sementes detectadas na foto original."""
     canvas = image.copy()
     if len(canvas.shape) == 2:
         canvas = cv2.cvtColor(canvas, cv2.COLOR_GRAY2BGR)
@@ -47,27 +31,22 @@ def draw_seed_detections(
         cx, cy = seed.get("centroid", (0, 0))
         cx, cy = int(cx), int(cy)
 
-        # 1. Draw contour
         if draw_contours and "contour" in seed and seed["contour"] is not None:
             cv2.drawContours(canvas, [seed["contour"]], -1, seed_color, 2)
 
-        # 2. Draw bounding box
         if draw_bboxes and "bbox" in seed:
             x, y, w, h = seed["bbox"]
             cv2.rectangle(canvas, (x, y), (x + w, y + h), bbox_color, 1)
 
-        # 3. Draw centroid dot
         if draw_centroids:
             cv2.circle(canvas, (cx, cy), 3, centroid_color, -1)
 
-        # 4. Draw identification label badge
         if draw_labels:
             label_text = str(seed_id)
             (tw, th), baseline = cv2.getTextSize(label_text, font, font_scale, thickness)
             tx = max(0, cx - tw // 2)
             ty = max(th + 2, cy - 6)
 
-            # Draw small black background badge for high contrast
             cv2.rectangle(
                 canvas,
                 (tx - 2, ty - th - 2),
@@ -86,7 +65,6 @@ def draw_seed_detections(
                 lineType=cv2.LINE_AA,
             )
 
-    # Add summary banner in upper-left corner
     summary_text = f"Total Seeds: {len(seeds)}"
     cv2.rectangle(canvas, (10, 10), (190, 42), (0, 0, 0), -1)
     cv2.putText(
@@ -104,9 +82,8 @@ def draw_seed_detections(
 
 
 def _ensure_bgr_uint8(img: np.ndarray) -> np.ndarray:
-    """Helper to convert any single-channel or float image to 3-channel uint8 BGR."""
+    """Converte a imagem para três canais BGR de 8 bits."""
     if img.dtype == np.float32 or img.dtype == np.float64:
-        # Distance transform or normalized float: map to 0-255 with colormap
         norm = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX)
         u8 = norm.astype(np.uint8)
         return cv2.applyColorMap(u8, cv2.COLORMAP_JET)
@@ -123,25 +100,7 @@ def create_pipeline_summary_grid(
     cell_height: int = 300,
     cols: int = 3,
 ) -> np.ndarray:
-    """Assembles a multi-panel collage of intermediate pipeline steps.
-
-    Permits visual validation of:
-        - Original
-        - Grayscale / Preprocessed
-        - Segmentation Mask
-        - Morphologically Cleaned Mask
-        - Distance Transform / Markers (if watershed used)
-        - Final Detections
-
-    Args:
-        stage_images: Dictionary mapping title string -> image array.
-        cell_width: Width of each tile in pixels.
-        cell_height: Height of each tile in pixels.
-        cols: Number of columns in the grid.
-
-    Returns:
-        np.ndarray: Combined summary image (HxWxC).
-    """
+    """Monta um painel com as etapas da contagem."""
     items = list(stage_images.items())
     if not items:
         return np.zeros((cell_height, cell_width, 3), dtype=np.uint8)
@@ -162,7 +121,6 @@ def create_pipeline_summary_grid(
         bgr = _ensure_bgr_uint8(img)
         resized = cv2.resize(bgr, (cell_width, cell_height), interpolation=cv2.INTER_AREA)
 
-        # Draw title banner on cell
         cv2.rectangle(resized, (0, 0), (cell_width, 28), (30, 30, 30), -1)
         cv2.putText(
             resized,
@@ -190,20 +148,10 @@ def create_comparison_image(
     annotated: np.ndarray,
     target_height: int = 600,
 ) -> np.ndarray:
-    """Creates a side-by-side comparison between original and annotated detection image.
-
-    Args:
-        original: Original BGR input image.
-        annotated: Detected seeds overlay image.
-        target_height: Uniform display height.
-
-    Returns:
-        np.ndarray: Side-by-side image.
-    """
+    """Coloca a foto original ao lado da imagem com as sementes marcadas."""
     orig_bgr = _ensure_bgr_uint8(original)
     annot_bgr = _ensure_bgr_uint8(annotated)
 
-    # Scale maintaining aspect ratio
     h, w = orig_bgr.shape[:2]
     aspect = w / h if h > 0 else 1.0
     new_w = int(target_height * aspect)

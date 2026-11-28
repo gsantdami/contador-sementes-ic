@@ -1,16 +1,4 @@
-"""Pipeline de verificação de germinação em papel germitest.
-
-Etapas (cada uma em um módulo próprio, resultados intermediários preservados):
-
-    Imagem
-      -> redimensionamento p/ resolução de trabalho      (io.py)
-      -> mapas de diferença vs. fundo local do papel       (color.py)
-      -> ROI do papel + exclusão de objetos estranhos      (roi.py)
-      -> núcleos das sementes (área/forma)                 (seeds.py)
-      -> estruturas anexadas e medida da protrusão         (structures.py)
-      -> classificação G / N / inconclusiva                (classifier.py)
-      -> contagens, percentuais e visualização             (result.py, visualization.py)
-"""
+"""Detecta as sementes no papel germitest e avalia sua germinação."""
 
 from pathlib import Path
 from typing import Optional, Sequence, Tuple, Union
@@ -55,10 +43,8 @@ class GermitestPipeline:
         bgr, scale = resize_to_max(original, cfg.working_max_dimension)
         h_im, w_im = bgr.shape[:2]
 
-        # 1. Diferença em relação ao fundo do papel
         maps = compute_difference_maps(bgr, cfg.background_kernel)
 
-        # 2. ROI do papel (interseccionada com a área selecionada pelo usuário, se houver) e objetos estranhos
         paper_roi = detect_paper_roi(
             bgr, cfg.paper_max_saturation, cfg.paper_min_value,
             cfg.paper_close_px, cfg.paper_margin_px, maps=maps,
@@ -77,12 +63,10 @@ class GermitestPipeline:
                                          cfg.bright_object_lightness, cfg.bright_object_min_area,
                                          cfg.exclusion_dilate_px)
 
-        # 3. Núcleos das sementes e plântulas desenvolvidas (detecção unificada)
         seed_labels, seeds, rejected, cand, shaved, mode_used = detect_unified_seeds(
             maps, roi, exclusion, cfg, bgr=bgr,
         )
 
-        # 4. Estruturas anexadas
         ridge = ridge_response(maps, cfg.root_scales, shaved)
         pale_labels = set()
         for seed in seeds:
@@ -101,11 +85,9 @@ class GermitestPipeline:
         large = np.flatnonzero(stats[:, cv2.CC_STAT_AREA] >= cfg.orphan_min_area)
         orphans = len(np.setdiff1d(large[large > 0], attached))
 
-        # 5. Proximidade da borda da ROI / exclusões
         invalid = ((roi == 0) | (exclusion > 0)).astype(np.uint8)
         dist_invalid = cv2.distanceTransform(np.where(invalid > 0, 0, 255).astype(np.uint8), cv2.DIST_L2, 3)
 
-        # 6. Classificação
         states = []
         for s in seeds:
             prot = protrusions[s.label]
@@ -145,7 +127,6 @@ class GermitestPipeline:
         if not seeds and orphans:
             result.warnings.append("no_seeds_but_unassigned_structures")
 
-        # 7. Visualização / intermediários
         overlay = draw_germination_overlay(bgr, states, seed_labels, owner_img, roi, exclusion)
         overlay = add_legend(overlay, [
             f"G={result.germinated}  N={result.not_germinated}  ?={result.inconclusive}  total={result.total}",

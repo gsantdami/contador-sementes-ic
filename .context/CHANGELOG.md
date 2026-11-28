@@ -1,5 +1,7 @@
 # Alterações recentes
 
+- 2026-11-28: descrições de arquivos e funções simplificadas em português e comentários de implementação removidos.
+
 - 2026-11-09: inspecionado estado inicial: `AGENTS.md` modificado e
   `src/germination/` não rastreado; arquivos do contador sem mudanças.
 - Acrescentados CLI, diagnósticos de ROI/candidatos, testes exclusivos de

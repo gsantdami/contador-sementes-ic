@@ -1,5 +1,4 @@
-"""Visualization module for rendering seed detections and intermediate pipeline steps.
-"""
+"""Mostra as sementes detectadas e as etapas da contagem."""
 
 from .draw import (
     draw_seed_detections,

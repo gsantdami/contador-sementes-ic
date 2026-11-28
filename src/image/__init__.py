@@ -1,5 +1,4 @@
-"""Image loading, preprocessing and synthetic dataset generation module.
-"""
+"""Carrega, prepara e gera imagens de sementes."""
 
 from .loader import load_image, save_image
 from .preprocessing import (

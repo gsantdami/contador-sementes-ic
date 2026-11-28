@@ -1,4 +1,4 @@
-"""Região de interesse (papel germitest) e objetos estranhos sobre o papel."""
+"""Localiza o papel germitest e marca objetos que devem ficar fora da análise."""
 
 from typing import Tuple
 
@@ -14,7 +14,7 @@ def _disk(radius: int) -> np.ndarray:
 
 
 def fill_holes(mask: np.ndarray) -> np.ndarray:
-    """Preenche buracos internos de uma máscara binária (0/255)."""
+    """Preenche os espaços vazios dentro das regiões da máscara."""
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     filled = np.zeros_like(mask)
     cv2.drawContours(filled, contours, -1, 255, thickness=cv2.FILLED)
@@ -29,16 +29,7 @@ def detect_paper_roi(
     margin_px: int = 12,
     maps: DifferenceMaps = None,
 ) -> np.ndarray:
-    """Detecta o papel como o maior componente claro e pouco saturado.
-
-    Passos: limiar em HSV (S baixo, V alto, mais extensão suave para papel
-    úmido sombreado sem absorver réguas impressas) -> maior componente conexo ->
-    fechamento (une regiões separadas por dobras/manchas) -> preenchimento de
-    buracos (sementes e plântulas, que são saturadas/escuras, ficam dentro da
-    ROI) -> erosão da margem (bordas do papel geram sombras).
-
-    Retorna máscara 0/255. Se nenhum papel for encontrado, retorna máscara vazia.
-    """
+    """Localiza o papel pela maior região clara de baixa saturação."""
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
     v_ch = hsv[..., 2]
     bright_paper = (hsv[..., 1] <= max_saturation) & (v_ch >= min_value)
@@ -69,13 +60,7 @@ def detect_exclusions(
     bright_min_area: int,
     dilate_px: int,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Marca objetos que não podem ser sementes nem estruturas.
-
-    * objetos escuros com área > ``max_seed_area`` (régua, adesivo, dedo);
-    * objetos muito mais claros que o papel e grandes (cartão/etiqueta).
-
-    Retorna (máscara de exclusão dilatada, máscara de objetos grandes escuros).
-    """
+    """Marca objetos sobre o papel que devem ficar fora da análise."""
     dark = ((maps.darkness > seed_dark_threshold) & (roi > 0)).astype(np.uint8) * 255
     n, labels, stats, _ = cv2.connectedComponentsWithStats(dark, connectivity=8)
     big_dark = np.zeros_like(dark)
@@ -90,7 +75,7 @@ def detect_exclusions(
     for i in range(1, n):
         if stats[i, cv2.CC_STAT_AREA] >= bright_min_area:
             big_bright[labels == i] = 255
-    big_bright = fill_holes(big_bright)  # marcas impressas no cartão
+    big_bright = fill_holes(big_bright)
 
     exclusion = cv2.bitwise_or(big_dark, big_bright)
     if dilate_px > 0 and exclusion.any():

@@ -1,5 +1,4 @@
-"""Image segmentation module: thresholding and morphological post-processing.
-"""
+"""Separa as sementes do fundo e limpa a máscara."""
 
 from .threshold import (
     apply_otsu_threshold,

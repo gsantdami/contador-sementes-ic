@@ -1,4 +1,4 @@
-"""Visualização dos resultados do verificador de germinação (depuração)."""
+"""Gera imagens para conferir a análise de germinação."""
 
 from typing import Dict, List
 
@@ -8,9 +8,9 @@ import numpy as np
 from src.germination.result import SeedState, SeedStatus
 
 STATUS_COLORS = {
-    SeedStatus.GERMINATED: (0, 200, 0),        # verde
-    SeedStatus.NOT_GERMINATED: (0, 0, 230),    # vermelho
-    SeedStatus.INCONCLUSIVE: (0, 200, 255),    # amarelo/laranja
+    SeedStatus.GERMINATED: (0, 200, 0),
+    SeedStatus.NOT_GERMINATED: (0, 0, 230),
+    SeedStatus.INCONCLUSIVE: (0, 200, 255),
 }
 STATUS_TAGS = {SeedStatus.GERMINATED: "G", SeedStatus.NOT_GERMINATED: "N", SeedStatus.INCONCLUSIVE: "?"}
 
@@ -24,21 +24,17 @@ def draw_germination_overlay(
     exclusion: np.ndarray,
 ) -> np.ndarray:
     out = bgr.copy()
-    # Exclusões em cinza translúcido
     if exclusion.any():
         gray = out.copy()
         gray[exclusion > 0] = (128, 128, 128)
         out = cv2.addWeighted(gray, 0.45, out, 0.55, 0)
-    # Contorno da ROI do papel (azul)
     contours, _ = cv2.findContours(roi, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     cv2.drawContours(out, contours, -1, (255, 120, 0), 2)
-    # Protrusões atribuídas (ciano brilhante + contorno da estrutura rastreada)
     prot_mask = ((protrusion_owner > 0) & (seed_labels == 0)).astype(np.uint8) * 255
     if prot_mask.any():
         out[prot_mask > 0] = (255, 255, 0)
         p_cnts, _ = cv2.findContours(prot_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         cv2.drawContours(out, p_cnts, -1, (255, 220, 0), 1)
-    # Sementes / plântulas
     for s in seeds:
         color = STATUS_COLORS[s.status]
         x, y, w, h = s.bbox
@@ -68,7 +64,7 @@ def make_focus_grid(
     original: np.ndarray, overlay: np.ndarray, seeds: List[SeedState],
     radius: int = 70, tile: int = 220,
 ) -> np.ndarray:
-    """Recortes ampliados lado a lado: original e marcação de cada semente."""
+    """Mostra cada semente ampliada ao lado da sua marcação."""
     if not seeds:
         blank = np.full((tile, tile * 2, 3), 40, np.uint8)
         cv2.putText(blank, "Nenhuma semente detectada", (12, tile // 2),

@@ -1,4 +1,4 @@
-"""Calibração dos dois classificadores logísticos usados no ensaio piloto."""
+"""Calibra os modelos que detectam o corpo da semente e a radícula."""
 
 import numpy as np
 
@@ -39,7 +39,7 @@ def quantile_ranks(values, knots):
 
 
 def train(rows, fields, positive, ranked=False):
-    """Regressão logística regularizada. Os quantis são calculados só no treino."""
+    """Ajusta a regressão logística usando apenas os dados de treino."""
     target = np.array([row["ref"] in positive for row in rows], dtype=float)
     if len(np.unique(target)) != 2:
         raise ValueError("Calibração requer exemplos positivos e negativos.")
@@ -68,8 +68,6 @@ def train(rows, fields, positive, ranked=False):
 
 
 def annotated_end(note, candidate):
-    # O texto depois de “radicle” identifica a radícula quando a nota menciona
-    # também a direção das aristas. Apenas o ajuste usa as notas direcionais.
     note = note.lower().split("radicle")[-1].replace("_ne_", "_top_right_")
     dx = int("right" in note) - int("left" in note)
     dy = int("bottom" in note) - int("top" in note)

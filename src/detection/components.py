@@ -1,8 +1,4 @@
-"""Module responsible for detecting seed objects via Connected Components and Contours.
-
-Computes geometric descriptors for each detected object (area, bounding box,
-centroid, perimeter, circularity, aspect ratio) enabling explainable filtering.
-"""
+"""Detecta sementes por contornos ou por regiões conectadas."""
 
 from typing import Optional, List, Dict, Any, Tuple
 import math
@@ -11,20 +7,11 @@ import numpy as np
 
 
 def compute_contour_properties(contour: np.ndarray, obj_id: int) -> Dict[str, Any]:
-    """Computes geometric descriptors from a 2D contour.
-
-    Args:
-        contour: OpenCV contour array (shape Nx1x2).
-        obj_id: Integer identifier for this object.
-
-    Returns:
-        dict: Geometric features of the contour.
-    """
+    """Calcula as medidas de forma de um contorno."""
     area = float(cv2.contourArea(contour))
     perimeter = float(cv2.arcLength(contour, closed=True))
     x, y, w, h = cv2.boundingRect(contour)
 
-    # Moments for centroid
     moments = cv2.moments(contour)
     if moments["m00"] != 0:
         cx = float(moments["m10"] / moments["m00"])
@@ -33,7 +20,6 @@ def compute_contour_properties(contour: np.ndarray, obj_id: int) -> Dict[str, An
         cx = float(x + w / 2.0)
         cy = float(y + h / 2.0)
 
-    # Circularity: 4 * pi * Area / (Perimeter^2) (1.0 for a perfect circle)
     circularity = (4.0 * math.pi * area / (perimeter ** 2)) if perimeter > 0 else 0.0
     aspect_ratio = float(w) / float(h) if h > 0 else 0.0
 
@@ -54,16 +40,7 @@ def detect_seeds_contours(
     min_area: float = 20.0,
     max_area: Optional[float] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """Detects seed regions by extracting external contours from binary mask.
-
-    Args:
-        mask: Binary mask (0 background, 255 foreground).
-        min_area: Minimum area in pixels to be considered a seed (filters small noise).
-        max_area: Optional maximum area in pixels (filters page borders or large artifacts).
-
-    Returns:
-        tuple[list[dict], list[dict]]: (accepted_seeds, rejected_objects)
-    """
+    """Localiza sementes pelos contornos externos da máscara."""
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
     accepted: List[Dict[str, Any]] = []
@@ -94,18 +71,7 @@ def detect_seeds_connected_components(
     min_area: float = 20.0,
     max_area: Optional[float] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], np.ndarray]:
-    """Detects seed regions using Connected Components Labeling (cv2.connectedComponentsWithStats).
-
-    Args:
-        mask: Binary mask (0 background, 255 foreground).
-        connectivity: Pixel connectivity (4 or 8).
-        min_area: Minimum area filter.
-        max_area: Optional maximum area filter.
-
-    Returns:
-        tuple[list[dict], list[dict], np.ndarray]:
-            (accepted_seeds, rejected_objects, labeled_image)
-    """
+    """Localiza sementes pelas regiões conectadas da máscara."""
     num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(
         mask, connectivity=connectivity
     )
@@ -114,7 +80,6 @@ def detect_seeds_connected_components(
     rejected: List[Dict[str, Any]] = []
 
     seed_idx = 1
-    # Label 0 is background; iterate objects from 1 to num_labels - 1
     for label in range(1, num_labels):
         x = int(stats[label, cv2.CC_STAT_LEFT])
         y = int(stats[label, cv2.CC_STAT_TOP])

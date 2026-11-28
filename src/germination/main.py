@@ -1,4 +1,4 @@
-"""CLI isolado do contador de sementes para inspecionar ensaios de germinação."""
+"""Analisa uma foto de germinação pela linha de comando."""
 
 import argparse
 import json

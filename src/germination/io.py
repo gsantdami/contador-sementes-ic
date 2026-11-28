@@ -1,9 +1,4 @@
-"""Entrada/saída de imagens do verificador de germinação.
-
-Implementação própria (e não import de ``src.image.loader``) para manter o
-módulo desacoplado do contador protegido. Usa ``np.fromfile`` +
-``cv2.imdecode`` para suportar caminhos com acentos no Windows.
-"""
+"""Carrega, redimensiona e salva as imagens dos ensaios."""
 
 from pathlib import Path
 from typing import Tuple, Union
@@ -46,7 +41,7 @@ def validate_bgr(image: np.ndarray) -> np.ndarray:
 
 
 def resize_to_max(image: np.ndarray, max_dim: int) -> Tuple[np.ndarray, float]:
-    """Redimensiona para que o lado maior seja ``max_dim``. Retorna (imagem, escala)."""
+    """Limita o tamanho do lado maior e devolve a imagem e a escala usada."""
     h, w = image.shape[:2]
     scale = max_dim / float(max(h, w))
     if abs(scale - 1.0) < 1e-6:

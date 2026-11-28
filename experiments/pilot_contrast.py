@@ -1,4 +1,4 @@
-"""Calibração da evidência de radícula usando as duas pontas da semente."""
+"""Avalia o contraste nas pontas da semente para detectar a radícula."""
 import numpy as np
 
 FEATURES = ("ridge_tip", "contrast_tip", "red_tip", "green_tip", "ridge_shaft",
@@ -22,7 +22,6 @@ def fit_contrast(rows):
     weights = np.where(y, .5 / y.sum(), .5 / (~y).sum())
     rules = []
     for _ in range(32):
-        # Peso de exemplos mal classificados cresce na próxima iteração.
         errors = masks @ (weights * (1 - 2*y)) + weights[y].sum()
         idx = int(np.minimum(errors, 1-errors).argmin())
         sign = 1 if errors[idx] <= .5 else -1

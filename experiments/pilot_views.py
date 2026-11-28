@@ -1,4 +1,4 @@
-"""Três medições fotométricas da mesma foto, em coordenadas idênticas."""
+"""Mede a mesma semente em três versões da foto."""
 
 import cv2
 import numpy as np
@@ -7,14 +7,14 @@ from experiments.pilot_vision import measure_candidates, measure_clean_radicle
 
 
 def append_view(groups, candidates):
-    """Liga cada centro a no máximo uma detecção por versão da foto."""
+    """Associa cada centro a uma detecção por versão da foto."""
     pairs = sorted(
         (np.hypot(group["x"] - c["x"], group["y"] - c["y"]), i, j)
         for i, group in enumerate(groups) for j, c in enumerate(candidates)
     )
     used_groups, used_candidates = set(), set()
     for distance, i, j in pairs:
-        if distance >= 12:  # pixels na resolução comum (lado maior de 1280 px)
+        if distance >= 12:
             break
         if i in used_groups or j in used_candidates:
             continue

@@ -1,9 +1,4 @@
-"""Module responsible for image preprocessing operations.
-
-Prepares raw images for the segmentation stage through explainable
-classical operations such as grayscale conversion, noise reduction,
-and optional illumination normalization.
-"""
+"""Prepara as imagens para separar as sementes do fundo."""
 
 from typing import Optional
 import cv2
@@ -11,14 +6,7 @@ import numpy as np
 
 
 def to_grayscale(image: np.ndarray) -> np.ndarray:
-    """Converts a BGR color image to single-channel 8-bit grayscale.
-
-    Args:
-        image: Color image in BGR format (HxWxC, uint8) or already grayscale.
-
-    Returns:
-        np.ndarray: Grayscale image (HxW, uint8).
-    """
+    """Converte uma imagem BGR para tons de cinza de 8 bits."""
     if len(image.shape) == 2:
         return image.copy()
     if image.shape[2] == 4:
@@ -32,20 +20,7 @@ def reduce_noise(
     ksize: int = 5,
     sigma: float = 0.0,
 ) -> np.ndarray:
-    """Reduces high-frequency noise while preserving object boundaries.
-
-    Args:
-        gray: Grayscale input image (HxW, uint8).
-        method: Noise reduction algorithm ('gaussian', 'median', 'bilateral', or 'none').
-        ksize: Kernel window size. Must be an odd positive integer (e.g. 3, 5, 7).
-        sigma: Standard deviation for Gaussian kernel. If 0, computed from ksize.
-
-    Returns:
-        np.ndarray: Smoothed grayscale image.
-
-    Raises:
-        ValueError: If unsupported method or invalid kernel size is given.
-    """
+    """Reduz o ruído na imagem em tons de cinza."""
     if method == "none":
         return gray.copy()
 
@@ -58,7 +33,6 @@ def reduce_noise(
     elif method_lower == "median":
         return cv2.medianBlur(gray, ksize)
     elif method_lower == "bilateral":
-        # Bilateral filter preserves sharp edges between dark seeds and bright paper
         d = ksize
         sigma_color = 75.0
         sigma_space = 75.0
@@ -74,15 +48,7 @@ def resize_image(
     image: np.ndarray,
     max_dimension: Optional[int] = None,
 ) -> tuple[np.ndarray, float]:
-    """Resizes an image maintaining its aspect ratio if its largest dimension exceeds max_dimension.
-
-    Args:
-        image: Input image array (HxW or HxWxC).
-        max_dimension: Maximum allowed size for width or height (e.g. 1200). If None, returns original.
-
-    Returns:
-        tuple[np.ndarray, float]: (resized_image, scale_factor)
-    """
+    """Reduz imagens acima do tamanho máximo e mantém suas proporções."""
     if max_dimension is None:
         return image.copy(), 1.0
 
@@ -104,26 +70,13 @@ def estimate_background_surface(
     base_dim: int = 400,
     blur_ksize: int = 11,
 ) -> np.ndarray:
-    """Estimates the smooth background illumination surface of the paper sheet.
-
-    Uses downscaled morphological dilation and median filtering to compute the
-    background envelope efficiently without being sensitive to local dark seeds.
-
-    Args:
-        gray: Grayscale input image (HxW, uint8).
-        base_dim: Resolution dimension for downsampled surface modeling (default: 400).
-        blur_ksize: Median filter kernel size for smoothing the background map.
-
-    Returns:
-        np.ndarray: Background intensity map at original resolution (HxW, uint8).
-    """
+    """Estima a iluminação do papel em cada região da imagem."""
     h, w = gray.shape
     max_d = max(h, w)
     scale = min(1.0, float(base_dim) / float(max_d))
     small_w, small_h = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
     small = cv2.resize(gray, (small_w, small_h), interpolation=cv2.INTER_AREA)
 
-    # Kernel sized to span across typical seed bodies
     k_size = max(25, int(round(max(small_w, small_h) * 0.08)) | 1)
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size))
     bg_small = cv2.morphologyEx(small, cv2.MORPH_DILATE, k)
@@ -142,17 +95,7 @@ def normalize_illumination(
     clip_limit: float = 2.0,
     tile_grid_size: tuple[int, int] = (8, 8),
 ) -> np.ndarray:
-    """Normalizes illumination variations across the photograph.
-
-    Args:
-        gray: Grayscale input image (HxW, uint8).
-        method: Technique to use ('background', 'clahe', 'tophat', 'none').
-        clip_limit: Threshold for contrast limiting in CLAHE.
-        tile_grid_size: Grid size for local histogram equalization in CLAHE.
-
-    Returns:
-        np.ndarray: Illumination-adjusted grayscale image.
-    """
+    """Corrige as diferenças de iluminação na foto."""
     if method == "none":
         return gray.copy()
 
@@ -169,7 +112,6 @@ def normalize_illumination(
         clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=tile_grid_size)
         return clahe.apply(gray)
     elif method_lower == "tophat":
-        # Black top-hat extracts dark objects on bright background
         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31))
         blackhat = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel)
         return 255 - blackhat
@@ -190,42 +132,21 @@ def preprocess_image(
     norm_method: str = "background",
     max_dimension: Optional[int] = None,
 ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
-    """Complete preprocessing sequence for seed counting.
-
-    Pipeline:
-        BGR Image -> (Optional Resize) -> Grayscale -> (Optional Normalization) -> (Optional Smoothing)
-
-    Args:
-        image: Original input BGR image (HxWxC).
-        apply_blur: Whether to apply smoothing before segmentation.
-        blur_method: Filtering method ('gaussian', 'median', 'bilateral').
-        blur_ksize: Size of smoothing kernel.
-        blur_sigma: Gaussian sigma parameter.
-        normalize_light: Whether to normalize illumination.
-        norm_method: Normalization method ('background', 'clahe', 'tophat').
-        max_dimension: Optional maximum width/height dimension to resize high-res images.
-
-    Returns:
-        tuple[np.ndarray, dict]: (final_preprocessed_gray, dict_of_intermediate_images)
-    """
+    """Prepara uma imagem para a contagem de sementes."""
     intermediates: dict[str, np.ndarray] = {"original": image.copy()}
 
-    # 0. Optional downsampling/resizing for high-resolution images
     if max_dimension is not None:
         image, scale_factor = resize_image(image, max_dimension=max_dimension)
         if scale_factor < 1.0:
             intermediates["resized"] = image.copy()
 
-    # 1. Grayscale conversion
     gray = to_grayscale(image)
     intermediates["grayscale"] = gray.copy()
 
-    # 2. Illumination normalization (optional)
     if normalize_light:
         gray = normalize_illumination(gray, method=norm_method)
         intermediates["normalized"] = gray.copy()
 
-    # 3. Noise reduction
     if apply_blur:
         gray = reduce_noise(gray, method=blur_method, ksize=blur_ksize, sigma=blur_sigma)
         intermediates["blurred"] = gray.copy()

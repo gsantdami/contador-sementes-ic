@@ -1,20 +1,4 @@
-"""Estruturas anexadas às sementes (radícula / plântula).
-
-Ideia (reconstrução morfológica por componentes conexos):
-
-1. ``structure_mask``: pixels que diferem do papel por cor (``chroma``) ou por
-   escurecimento leve. É uma máscara "fraca", mais permissiva que a semente.
-2. Une-se a máscara fraca com os núcleos das sementes; cada componente conexo
-   que contém ao menos uma semente é a semente + tudo que está anexado a ela.
-3. Cada pixel de estrutura é atribuído à semente mais próxima (transformada de
-   distância com rótulos) do MESMO componente.
-4. Para cada semente mede-se ``extent`` = maior distância entre um pixel de
-   estrutura atribuído e o contorno da semente. Um anel de ``guard_px`` ao
-   redor da semente é ignorado (sombra, borda JPEG).
-
-Se um componente contém mais de uma semente, a associação estrutura→semente
-é ambígua e isso é sinalizado (``shared``) para o classificador.
-"""
+"""Mede as estruturas que se estendem para fora de cada semente."""
 
 from dataclasses import dataclass
 from typing import Dict, Tuple
@@ -59,16 +43,11 @@ def measure_protrusions(
     guard_px: int,
     orphan_min_area: int,
 ) -> Tuple[Dict[int, Protrusion], np.ndarray, int]:
-    """Mede a protrusão de cada semente.
-
-    Retorna (protrusões por rótulo de semente, imagem com o dono de cada pixel
-    de protrusão (0 = nenhum), número de estruturas grandes sem semente).
-    """
+    """Mede quanto a estrutura ligada a cada semente se estende além do corpo."""
     seed_mask = seed_labels > 0
     union = ((structure_mask > 0) | seed_mask).astype(np.uint8)
     n_comp, comp = cv2.connectedComponents(union, connectivity=8)
 
-    # Componente de cada semente e sementes por componente
     comp_of_seed = np.zeros(n_seeds + 1, np.int32)
     seeds_per_comp = np.zeros(n_comp, np.int32)
     if n_seeds:
@@ -79,7 +58,6 @@ def measure_protrusions(
         for c in uniq:
             seeds_per_comp[c] = int(np.sum(comp_of_seed[1:] == c))
 
-    # Estruturas sem semente (possíveis plântulas sem tegumento visível ou raízes soltas)
     comp_area = np.bincount(comp.ravel(), minlength=n_comp)
     orphans = int(np.sum((seeds_per_comp[1:] == 0) & (comp_area[1:] >= orphan_min_area)))
 
@@ -88,7 +66,6 @@ def measure_protrusions(
     if n_seeds == 0:
         return result, owner_img, orphans
 
-    # Distância ao pixel de semente mais próximo e qual é esse pixel
     src = np.where(seed_mask, 0, 255).astype(np.uint8)
     dist, nearest = cv2.distanceTransformWithLabels(src, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
     lut = np.zeros(int(nearest.max()) + 1, np.int32)
@@ -96,7 +73,7 @@ def measure_protrusions(
     owner = lut[nearest]
 
     valid = (structure_mask > 0) & ~seed_mask & (dist > guard_px) & (owner > 0)
-    valid &= comp_of_seed[owner] == comp  # dono no mesmo componente
+    valid &= comp_of_seed[owner] == comp
     owner_img[valid] = owner[valid]
 
     areas = np.bincount(owner[valid], minlength=n_seeds + 1)

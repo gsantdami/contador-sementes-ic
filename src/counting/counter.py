@@ -1,8 +1,4 @@
-"""Module responsible for filtering objects and counting verified seeds.
-
-Validates candidate objects against geometric constraints (minimum area,
-aspect ratio, circularity) and produces summary statistics.
-"""
+"""Filtra as regiões pela forma e calcula a contagem de sementes."""
 
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
@@ -11,14 +7,13 @@ import numpy as np
 
 @dataclass
 class CountingResult:
-    """Structured result of seed counting."""
     count: int
     seeds: List[Dict[str, Any]]
     rejected: List[Dict[str, Any]]
     statistics: Dict[str, float] = field(default_factory=dict)
 
     def summary(self) -> str:
-        """Returns a human-readable summary string."""
+        """Resume o resultado da contagem."""
         lines = [
             f"Total seeds detected: {self.count}",
             f"Filtered noise/artifacts: {len(self.rejected)}",
@@ -33,7 +28,6 @@ class CountingResult:
 
 
 class SeedCounter:
-    """Filter and counter for detected seed objects."""
 
     def __init__(
         self,
@@ -41,26 +35,13 @@ class SeedCounter:
         max_area: Optional[float] = None,
         min_circularity: float = 0.0,
     ):
-        """Initializes SeedCounter with filtering thresholds.
-
-        Args:
-            min_area: Minimum area in pixels to accept an object as seed.
-            max_area: Maximum area in pixels (None = no upper limit).
-            min_circularity: Minimum circularity metric (0.0 to 1.0).
-        """
+        """Define os limites usados para filtrar as sementes."""
         self.min_area = min_area
         self.max_area = max_area
         self.min_circularity = min_circularity
 
     def count(self, candidates: List[Dict[str, Any]]) -> CountingResult:
-        """Filters a candidate list of detected regions and returns counting results.
-
-        Args:
-            candidates: List of detected objects with geometric attributes.
-
-        Returns:
-            CountingResult: Count, list of accepted seeds, rejected list, and stats.
-        """
+        """Filtra as regiões detectadas e devolve o resultado da contagem."""
         accepted: List[Dict[str, Any]] = []
         rejected: List[Dict[str, Any]] = []
 
@@ -68,7 +49,6 @@ class SeedCounter:
             area = obj.get("area", 0.0)
             circularity = obj.get("circularity", 1.0)
 
-            # Check area bounds
             if area < self.min_area:
                 obj["rejection_reason"] = f"area < min_area ({area:.1f} < {self.min_area})"
                 rejected.append(obj)
@@ -79,18 +59,15 @@ class SeedCounter:
                 rejected.append(obj)
                 continue
 
-            # Check circularity bounds
             if circularity < self.min_circularity:
                 obj["rejection_reason"] = f"circularity < {self.min_circularity}"
                 rejected.append(obj)
                 continue
 
-            # Re-index accepted seeds sequentially
             obj_copy = dict(obj)
             obj_copy["id"] = len(accepted) + 1
             accepted.append(obj_copy)
 
-        # Calculate statistics for accepted seeds
         stats: Dict[str, float] = {}
         if accepted:
             areas = [s.get("area", 0.0) for s in accepted]

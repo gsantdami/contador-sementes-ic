@@ -119,11 +119,9 @@ class PilotTests(unittest.TestCase):
 
     def test_clean_radicle_ignores_forked_dark_awns_and_detects_bright_root(self):
         paper = np.full((180, 240, 3), 165, np.uint8)
-        # Semente apenas com duas aristas escuras (fenda de papel entre elas não é radícula)
         cv2.ellipse(paper, (70, 90), (22, 3), 0, 0, 360, (18, 22, 30), -1)
         cv2.line(paper, (92, 88), (104, 85), (30, 35, 45), 1)
         cv2.line(paper, (92, 92), (104, 95), (30, 35, 45), 1)
-        # Semente com radícula clara (mais clara que a semente e que o papel)
         cv2.ellipse(paper, (170, 90), (22, 3), 0, 0, 360, (18, 22, 30), -1)
         cv2.line(paper, (192, 90), (206, 94), (215, 222, 226), 3)
         cands = measure_candidates(paper)
@@ -135,10 +133,8 @@ class PilotTests(unittest.TestCase):
 
     def test_infer_region_supports_roi_and_commercial_chromatic_seeds(self):
         image = np.full((260, 360, 3), 212, np.uint8)
-        # Semente amarelada fora da ROI (não deve entrar na contagem)
         cv2.ellipse(image, (60, 70), (13, 8), 0, 0, 360, (125, 180, 220), -1)
         cv2.line(image, (72, 70), (98, 70), (175, 210, 228), 2)
-        # Semente amarelada germinada dentro da ROI selecionada
         cv2.ellipse(image, (210, 150), (13, 8), 0, 0, 360, (125, 180, 220), -1)
         cv2.line(image, (222, 150), (250, 150), (232, 236, 238), 3)
         mode, objs, rad_px = infer_region(image, [150, 100, 150, 110], {"version": 1, "body": {}, "tip": {}})

@@ -1,4 +1,4 @@
-"""Testes determinísticos do verificador, separados dos testes do contador."""
+"""Testa a detecção e a classificação da germinação."""
 
 import unittest
 import tempfile

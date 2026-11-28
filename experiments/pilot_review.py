@@ -1,4 +1,4 @@
-"""Prepara recortes sem rótulos e aplica uma segunda leitura à contagem do piloto."""
+"""Prepara recortes para revisão e atualiza a contagem com as decisões."""
 
 import argparse
 import csv
@@ -22,7 +22,7 @@ DECISIONS = {"G": "germinated", "N": "not_germinated", "?": "inconclusive", "X":
 
 
 def review_candidates(original, sharpened, model):
-    """Mantém a previsão original e sinaliza casos com evidência fraca em uma das leituras."""
+    """Reúne as previsões e marca as sementes que precisam de revisão."""
     groups = []
     append_view(groups, original)
     append_view(groups, sharpened)
@@ -61,8 +61,8 @@ def write_packet(records, paths, directory):
     if any(directory.iterdir()):
         raise ValueError("Escolha uma pasta de revisão vazia para preservar as leituras existentes.")
     queue = [(key, item) for key, items in records.items() for item in items if item["review"]]
-    # Misturar fotos e horários mantém as decisões independentes da sequência do ensaio.
     def order(pair):
+        """Gera a chave que mistura os recortes na fila de revisão."""
         name, item = pair
         return hashlib.sha256(f"{name}|{item['x']:.2f}|{item['y']:.2f}".encode()).digest()
     queue.sort(key=order)
