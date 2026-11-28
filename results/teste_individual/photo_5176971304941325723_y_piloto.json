@@ -1,0 +1,71 @@
+{
+  "image": "plantasComerciais-teste-germinacao\\Ensaio piloto\\72H\\photo_5176971304941325723_y.jpg",
+  "roi": null,
+  "mode": "piloto",
+  "total": 10,
+  "germinated": 1,
+  "not_germinated": 9,
+  "inconclusive": 0,
+  "objects": [
+    {
+      "x": 182.1,
+      "y": 1044.9,
+      "status": "not_germinated",
+      "root_score": 0.0038
+    },
+    {
+      "x": 226.8,
+      "y": 941.1,
+      "status": "not_germinated",
+      "root_score": 0.0562
+    },
+    {
+      "x": 422.7,
+      "y": 885.9,
+      "status": "not_germinated",
+      "root_score": 0.0009
+    },
+    {
+      "x": 301.6,
+      "y": 850.8,
+      "status": "germinated",
+      "root_score": 0.5156
+    },
+    {
+      "x": 263.5,
+      "y": 619.5,
+      "status": "not_germinated",
+      "root_score": 0.0006
+    },
+    {
+      "x": 349.7,
+      "y": 597.6,
+      "status": "not_germinated",
+      "root_score": 0.008
+    },
+    {
+      "x": 205.0,
+      "y": 504.4,
+      "status": "not_germinated",
+      "root_score": 0.0086
+    },
+    {
+      "x": 322.4,
+      "y": 472.2,
+      "status": "not_germinated",
+      "root_score": 0.0004
+    },
+    {
+      "x": 282.3,
+      "y": 401.8,
+      "status": "not_germinated",
+      "root_score": 0.0002
+    },
+    {
+      "x": 123.7,
+      "y": 398.6,
+      "status": "not_germinated",
+      "root_score": 0.0096
+    }
+  ]
+}

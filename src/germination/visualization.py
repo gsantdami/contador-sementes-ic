@@ -32,9 +32,13 @@ def draw_germination_overlay(
     # Contorno da ROI do papel (azul)
     contours, _ = cv2.findContours(roi, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     cv2.drawContours(out, contours, -1, (255, 120, 0), 2)
-    # Protrusões atribuídas (ciano)
-    out[protrusion_owner > 0] = (255, 255, 0)
-    # Sementes
+    # Protrusões atribuídas (ciano brilhante + contorno da estrutura rastreada)
+    prot_mask = ((protrusion_owner > 0) & (seed_labels == 0)).astype(np.uint8) * 255
+    if prot_mask.any():
+        out[prot_mask > 0] = (255, 255, 0)
+        p_cnts, _ = cv2.findContours(prot_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        cv2.drawContours(out, p_cnts, -1, (255, 220, 0), 1)
+    # Sementes / plântulas
     for s in seeds:
         color = STATUS_COLORS[s.status]
         x, y, w, h = s.bbox

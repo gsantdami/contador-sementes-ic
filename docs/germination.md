@@ -147,3 +147,9 @@ em `results/radicula_local/`. Para reproduzir a comparação após gerar os JSON
 A subtração temporal requer pares identificados da mesma semente no dia zero
 e no dia observado. Não foi identificado um pareamento verificável nas pastas
 dos ensaios inspecionados.
+
+## Sementes claras em papel germitest
+
+No modo automático, o detector compara a luminosidade L* com a mediana do papel vizinho. Para corpos quase brancos, usa diferença acima de 5 unidades L*, abertura com disco de raio 3 px, área mínima de 40 px, razão entre eixos até 3,5 e solidez mínima de 0,86. Esses parâmetros são experimentais e se aplicam à resolução de trabalho. O traçado da radícula usa cristas locais e admite pequenas interrupções junto a núcleos claros. O painel de etapas inclui o contraste de luminosidade quando encontra um núcleo claro.
+
+Na amostra comercial com referências preliminares (10 fotos), a soma dos erros absolutos passou de 42 para 15 em 55 germinações. As contagens foram exatas em 3/10 fotos. Nas quatro fotos de teste o erro somado foi 8 para 26 germinações. Para reproduzir as contagens por foto, execute `python -m experiments.evaluate_commercial`. A tabela fica em `results/plantas_comerciais_amostra/comparacao_germitest.csv`.

@@ -30,6 +30,8 @@ class DifferenceMaps:
     lightness: np.ndarray
     chroma: np.ndarray
     background_l: np.ndarray
+    greenness: np.ndarray = None
+    yellowness: np.ndarray = None
 
 
 def _odd(k: int) -> int:
@@ -54,7 +56,20 @@ def compute_difference_maps(
     d_l = bg_l - lab[..., 0]
     darkness = np.clip(d_l, 0, None)
     lightness = np.clip(-d_l, 0, None)
-    chroma = np.sqrt((lab[..., 1] - bg_a) ** 2 + (lab[..., 2] - bg_b) ** 2)
+    da = lab[..., 1] - bg_a
+    db = lab[..., 2] - bg_b
+    chroma = np.sqrt(da ** 2 + db ** 2)
+    greenness = np.clip(-da, 0, None)
+    yellowness = np.clip(db, 0, None)
     if chroma_sigma > 0:
         chroma = cv2.GaussianBlur(chroma, (0, 0), chroma_sigma)
-    return DifferenceMaps(darkness=darkness, lightness=lightness, chroma=chroma, background_l=bg_l)
+        greenness = cv2.GaussianBlur(greenness, (0, 0), chroma_sigma)
+        yellowness = cv2.GaussianBlur(yellowness, (0, 0), chroma_sigma)
+    return DifferenceMaps(
+        darkness=darkness,
+        lightness=lightness,
+        chroma=chroma,
+        background_l=bg_l,
+        greenness=greenness,
+        yellowness=yellowness,
+    )

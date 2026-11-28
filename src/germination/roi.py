@@ -27,10 +27,12 @@ def detect_paper_roi(
     min_value: int = 110,
     close_px: int = 25,
     margin_px: int = 12,
+    maps: DifferenceMaps = None,
 ) -> np.ndarray:
     """Detecta o papel como o maior componente claro e pouco saturado.
 
-    Passos: limiar em HSV (S baixo, V alto) -> maior componente conexo ->
+    Passos: limiar em HSV (S baixo, V alto, mais extensão suave para papel
+    úmido sombreado sem absorver réguas impressas) -> maior componente conexo ->
     fechamento (une regiões separadas por dobras/manchas) -> preenchimento de
     buracos (sementes e plântulas, que são saturadas/escuras, ficam dentro da
     ROI) -> erosão da margem (bordas do papel geram sombras).
@@ -38,7 +40,13 @@ def detect_paper_roi(
     Retorna máscara 0/255. Se nenhum papel for encontrado, retorna máscara vazia.
     """
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
-    cand = ((hsv[..., 1] <= max_saturation) & (hsv[..., 2] >= min_value)).astype(np.uint8) * 255
+    v_ch = hsv[..., 2]
+    bright_paper = (hsv[..., 1] <= max_saturation) & (v_ch >= min_value)
+    local_grad = cv2.morphologyEx(v_ch, cv2.MORPH_GRADIENT, _disk(3))
+    shadow_ok = (hsv[..., 1] <= min(38, max_saturation)) & (v_ch >= 75) & (local_grad <= 26)
+    if maps is not None:
+        shadow_ok &= maps.darkness < 14.0
+    cand = (bright_paper | shadow_ok).astype(np.uint8) * 255
     cand = cv2.morphologyEx(cand, cv2.MORPH_OPEN, _disk(2))
     n, labels, stats, _ = cv2.connectedComponentsWithStats(cand, connectivity=8)
     if n <= 1:

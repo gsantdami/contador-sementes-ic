@@ -1,0 +1,35 @@
+{
+  "image": "plantasComerciais-teste-germinacao\\Ensaio piloto\\72H\\photo_5176971304941325720_y.jpg",
+  "roi": null,
+  "mode": "piloto",
+  "total": 4,
+  "germinated": 1,
+  "not_germinated": 3,
+  "inconclusive": 0,
+  "objects": [
+    {
+      "x": 735.1,
+      "y": 792.4,
+      "status": "not_germinated",
+      "root_score": 0.0003
+    },
+    {
+      "x": 485.6,
+      "y": 747.6,
+      "status": "germinated",
+      "root_score": 0.7768
+    },
+    {
+      "x": 252.7,
+      "y": 748.8,
+      "status": "not_germinated",
+      "root_score": 0.0041
+    },
+    {
+      "x": 621.1,
+      "y": 591.1,
+      "status": "not_germinated",
+      "root_score": 0.085
+    }
+  ]
+}

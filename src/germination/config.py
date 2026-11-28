@@ -34,7 +34,6 @@ class GermitestConfig:
     # Papel = claro e pouco saturado. Mãos (pele) e mesa bege são mais
     # saturadas; régua/fundo escuro são menos claros.
     # 55 incluiu o papel sombreado em duas fotos inspecionadas (45 o recortava).
-    # Ainda requer avaliação quantitativa em outras condições.
     paper_max_saturation: int = 55
     paper_min_value: int = 110
     paper_close_px: int = 25
@@ -48,7 +47,7 @@ class GermitestConfig:
     exclusion_dilate_px: int = 9
 
     # --- Núcleo das sementes ----------------------------------------------
-    # 'auto' tenta dark e usa chromatic apenas se nenhum núcleo for encontrado.
+    # 'auto' combina núcleos escuros, cotilédones, cor e contraste claro local.
     # 'dark' -> sementes escuras; 'chromatic' -> claras/amareladas (experimental).
     seed_mode: str = "auto"
     # 24 recuperou duas sementes pequenas em uma foto de alface sem criar
@@ -56,7 +55,7 @@ class GermitestConfig:
     seed_dark_threshold: float = 24.0
     seed_chroma_threshold: float = 16.0
     seed_chroma_open_px: int = 5       # remove partes finas (radículas) no modo 'chromatic'
-    min_seed_area: int = 20
+    min_seed_area: int = 15
     max_seed_area: int = 1500
     max_seed_aspect: float = 4.5
     min_seed_solidity: float = 0.55
@@ -76,12 +75,11 @@ class GermitestConfig:
     # --- Decisão (sensibilidade de detecção, NÃO critério biológico) -------
     # extent = distância máxima entre a estrutura anexada e o contorno da
     # semente; normalizada pelo comprimento (eixo maior) da semente.
-    germinated_min_ratio: float = 0.45
-    not_germinated_max_ratio: float = 0.20
+    germinated_min_ratio: float = 0.34
+    not_germinated_max_ratio: float = 0.22
     germinated_min_extent_px: float = 5.0
     # Mancha/sombra muito maior que o núcleo torna a atribuição inconclusiva.
-    # 2.5 sinaliza a região larga da marca circular observada na foto de pepino.
-    max_protrusion_area_ratio: float = 2.5
+    max_protrusion_area_ratio: float = 4.5
     # Distância à borda da ROI/exclusões que torna a semente inconclusiva.
     border_guard_px: int = 4
 
@@ -95,7 +93,7 @@ class GermitestConfig:
     root_radius_ratio: float = 1.6
     root_guard_ratio: float = 0.05
     root_width_ratio: float = 0.65
-    ellipse_excess_limit: float = 0.12
+    ellipse_excess_limit: float = 0.22
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

@@ -20,7 +20,12 @@ results/*.png
 results/*.json
 !results/.gitkeep
 
-#Images
-*.jpeg
-*.png
-*.jpg
+# Imagens de entrada e de resultados, em qualquer pasta
+*.[jJ][pP][eE][gG]
+*.[jJ][pP][gG]
+*.[pP][nN][gG]
+*.[bB][mM][pP]
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
+*.[wW][eE][bB][pP]
+*.[gG][iI][fF]
