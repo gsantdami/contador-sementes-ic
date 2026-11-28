@@ -1,10 +1,10 @@
-# Seed Counter
+# Contador de Sementes
 
-O Seed Counter analisa fotografias de sementes com Python, OpenCV e NumPy. O contador geral mede quantas sementes aparecem sobre uma folha clara. O verificador de germinação procura estruturas visíveis ligadas às sementes e informa quantas germinaram.
+Programa para contar sementes sobre papel claro e verificar quantas sementes germinaram em fotografias de ensaios.
 
 ## Instalação
 
-No Windows, instale o Git e o Python 3.14 de 64 bits. Abra o PowerShell e execute:
+No Windows, instale o Git (https://git-scm.com/install/windows) e o Python 3.14 de 64 bits (https://www.python.org/downloads/windows/). Abra o PowerShell e execute:
 
 ```powershell
 git clone https://github.com/gsantdami/contador-sementes-ic.git
@@ -15,47 +15,62 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m pip check
 ```
 
-Execute os exemplos na pasta que contém `requirements.txt`. Em uma nova sessão do PowerShell, defina novamente a variável `$py`. No Linux ou macOS, crie o ambiente com `python3.14 -m venv .venv`, ative-o com `source .venv/bin/activate` e use `python` no lugar de `& $py`.
+Execute os comandos na pasta `contador-sementes-ic` (onde está `requirements.txt`). Em cada nova sessão do PowerShell, defina novamente a variável `$py`. No Linux ou macOS, crie o ambiente com `python3.14 -m venv .venv`, ative-o com `source .venv/bin/activate` e use `python` no lugar de `& $py`.
+
+Todos os comandos funcionam em dois modos: **sem `--select-roi`** (modo padrão, que analisa toda a imagem automaticamente) e **com `--select-roi`** (seleção manual da área com o mouse, recomendada quando sombras, iluminação irregular, réguas ou objetos externos impedirem o programa de detectar bem as áreas sozinho).
 
 ## Contar todas as sementes
 
-Use uma foto JPG, JPEG ou PNG de sementes escuras sobre papel claro. Substitua o caminho entre aspas pelo da sua imagem.
+Use uma foto JPG, JPEG ou PNG de sementes escuras sobre folha clara. Substitua `C:\caminho\para\imagem.jpg` pelo caminho da sua foto:
 
 ```powershell
-$foto = "C:\Fotos do ensaio\sementes.jpg"
+$foto = "C:\caminho\para\imagem.jpg"
+# Modo padrão (sem --select-roi): analisa toda a imagem
 & $py -m src.main --input $foto --output results/contagem
+# Com --select-roi: usar quando fundo externo ou sombras atrapalharem
+& $py -m src.main --input $foto --select-roi --output results/contagem_regiao
 ```
 
-Abra a imagem `*_detected.png` para conferir os objetos numerados. O campo `seed_count` em `*_metrics.json` informa a quantidade. Para processar várias fotos, passe o caminho de uma pasta em `--input`. Se as sementes estiverem encostadas, acrescente `--watershed` e use outra pasta de saída para comparar os resultados.
+Se `--output` for omitido, os arquivos saem em `results\`. Com `--output results/contagem`, para `imagem.jpg`, os arquivos ficam em `results\contagem\`:
 
-As fotos dos ensaios ficam no computador de quem executa o programa. Para experimentar logo após clonar o projeto, gere e processe uma amostra sintética:
+- `imagem_detected.png`: foto marcada com **a contagem total no canto superior esquerdo** (`Total Seeds`), contornos e numeração de cada semente;
+- `imagem_metrics.json`: total em `seed_count`, estatísticas de área e `roi` (quando usada);
+- `imagem_mask.png` e `imagem_steps_grid.png`: máscara binária final e painel de etapas.
 
-```powershell
-& $py -m src.main --generate-sample --output results/demonstracao
-```
+Para processar várias fotos, passe uma pasta em `--input`. Se houver sementes encostadas, acrescente `--watershed` e outra pasta em `--output` para comparar.
 
 ## Contar sementes germinadas
 
 Para uma foto de sementes sobre papel germitest, execute:
 
 ```powershell
-$foto = "C:\Fotos do ensaio\germinacao.jpg"
+$foto = "C:\caminho\para\imagem.jpg"
+# Modo padrão (sem --select-roi): analisa toda a foto automaticamente
 & $py -m src.germination.main --input $foto --output results/germinacao
+# Com --select-roi: usar quando a detecção automática da área falhar
+& $py -m src.germination.main --input $foto --select-roi --output results/germ_regiao
 ```
 
-O relatório `*_germination.json` contém as contagens de germinadas (`germinated`), não germinadas (`not_germinated`) e inconclusivas (`inconclusive`). A soma aparece em `total`. O percentual de germinação considera as classificações conclusivas. Use a imagem marcada `*_germination.png` e os recortes ampliados `*_focus.png` para conferir raízes claras e casos inconclusivos.
+Se `--output` for omitido, os arquivos saem em `results\`. Com `--output results/germinacao`, para `imagem.jpg`, saem em `results\germinacao\`:
 
-### Selecionar uma região da foto
+- `imagem_germination.png`: foto anotada com **as contagens no canto superior esquerdo** (`Germinadas`, `Não germinadas`, `Inconclusivas` e `Total`) e radículas em ciano;
+- `imagem_germination.json`: quantidades (`germinated`, `not_germinated`, `inconclusive`, `total`), percentual sobre as sementes conclusivas (`germination_percent_conclusive`) e `roi`;
+- `imagem_focus.png` e `imagem_steps.png`: recortes ampliados por semente e painel de etapas.
 
-Todos os comandos de análise de imagem aceitam `--select-roi`. Arraste o retângulo, confirme com Enter ou cancele com C. Para repetir a área sem abrir uma janela, use `--roi X Y LARGURA ALTURA`, em pixels da foto original, com origem no canto superior esquerdo.
+No avaliador unificado do ensaio piloto e comerciais (`& $py -m experiments.pilot_evaluation --input $foto`), omitir `--output` grava em `results\ensaio_piloto_contraste\`; com `--output results/piloto`, saem `results/piloto/imagem_piloto.jpg` (também com a contagem no canto superior esquerdo) e `results/piloto/imagem_piloto.json`.
+
+### Delimitar uma região da foto
+
+Arraste o retângulo com o mouse, confirme com `Enter` ou cancele com `C`. Para repetir a mesma área sem abrir janela, use `--roi X Y LARGURA ALTURA`, em pixels da foto original (origem no canto superior esquerdo):
 
 ```powershell
+$foto = "C:\caminho\para\imagem.jpg"
 & $py -m src.main --input $foto --select-roi --output results/contagem_regiao
 & $py -m src.germination.main --input $foto --select-roi --output results/germ_regiao
-& $py -m experiments.pilot_evaluation --input $foto --select-roi --output results/regiao
+& $py -m experiments.pilot_evaluation --input $foto --select-roi --output results/piloto
 ```
 
-O contador geral analisa e salva o recorte. Deixe uma margem em torno de cada semente, pois o filtro padrão descarta objetos que tocam a borda. Ao usar uma pasta, o seletor abre para cada foto. O germitest mantém a imagem inteira e restringe a detecção à área selecionada. O piloto salva a foto marcada em `*_piloto.jpg` e as contagens em `*_piloto.json`. Nos três modos, o JSON registra a região em `roi`. Omita as opções de área para analisar a foto inteira.
+No contador geral (`src.main`), deixe uma pequena margem em torno de cada semente, pois o filtro padrão descarta objetos cortados pela borda. Nos três modos, o JSON registra a região em `roi`.
 
 ## Testes e documentação
 
@@ -64,4 +79,4 @@ O contador geral analisa e salva o recorte. Deixe uma margem em torno de cada se
 & $py -m unittest experiments.test_pilot_evaluation
 ```
 
-Consulte a [metodologia do contador](docs/methodology.md), o [guia de germinação](docs/germination.md) e a [avaliação do ensaio piloto](docs/ensaio_piloto.md) para conhecer os métodos, os resultados e as limitações observadas.
+Consulte a [metodologia do contador](docs/methodology.md), o [guia de germinação](docs/germination.md) e a [avaliação do ensaio piloto](docs/ensaio_piloto.md) para detalhes técnicos e resultados experimentais.

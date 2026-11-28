@@ -1,5 +1,7 @@
 # Alterações recentes
 
+- Guia de uso (`README.md`) e manual em PDF padronizados como *Contador de Sementes*, com descrição simplificada, links diretos de instalação, explicação dos modos sem e com `--select-roi`, caminhos de saída e indicação da contagem no canto superior esquerdo das imagens.
+
 - Contador, germitest e piloto aceitam `--select-roi` e `--roi X Y LARGURA ALTURA`. O contador exporta o recorte e as dimensões de trabalho; o germitest aplica a máscara na foto; o piloto mantém sua seleção por centro.
 
 - As imagens marcadas do germitest e do piloto exibem as três contagens e o total em uma faixa acima da foto. No piloto, as contagens respeitam a região selecionada.
