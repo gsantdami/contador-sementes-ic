@@ -1,5 +1,7 @@
 # Alterações recentes
 
+- Contador, germitest e piloto aceitam `--select-roi` e `--roi X Y LARGURA ALTURA`. O contador exporta o recorte e as dimensões de trabalho; o germitest aplica a máscara na foto; o piloto mantém sua seleção por centro.
+
 - As imagens marcadas do germitest e do piloto exibem as três contagens e o total em uma faixa acima da foto. No piloto, as contagens respeitam a região selecionada.
 
 - 2026-11-28: descrições de arquivos e funções simplificadas em português e comentários de implementação removidos.

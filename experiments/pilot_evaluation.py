@@ -10,6 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from src.region import add_region_options, select_region, validate_region
 from experiments import pilot_model, pilot_contrast
 from experiments.pilot_vision import measure_candidates
 from experiments.pilot_views import measure_views
@@ -240,25 +241,6 @@ def inside_roi(x, y, roi):
     return roi is None or (roi[0] <= x < roi[0]+roi[2] and roi[1] <= y < roi[1]+roi[3])
 
 
-def select_region(original):
-    """Converte a seleção feita na prévia para as coordenadas da foto original."""
-    h, w = original.shape[:2]
-    scale = min(1, 1000 / w, 700 / h)
-    preview = cv2.resize(original, (max(1, round(w*scale)), max(1, round(h*scale))),
-                         interpolation=cv2.INTER_AREA)
-    title = "Arraste a regiao | Enter confirma | C cancela"
-    try:
-        x, y, width, height = cv2.selectROI(title, preview)
-    finally:
-        cv2.destroyWindow(title)
-    if width == 0 or height == 0:
-        return None
-    ph, pw = preview.shape[:2]
-    left, top = int(np.floor(x*w/pw)), int(np.floor(y*h/ph))
-    right, bottom = int(np.ceil((x+width)*w/pw)), int(np.ceil((y+height)*h/ph))
-    return [left, top, right-left, bottom-top]
-
-
 def _detect_pilot_on_region(crop_bgr, roi_in_crop, models):
     from experiments.labeling.make_pilot_sheets import detect_paper_roi_discs
     work_max = min(1280, max(crop_bgr.shape[:2]))
@@ -288,8 +270,7 @@ def infer_region(original, roi, models):
     h, w = original.shape[:2]
     if roi is not None:
         rx, ry, rw, rh = roi
-        if min(rx, ry) < 0 or min(rw, rh) <= 0 or rx + rw > w or ry + rh > h:
-            raise ValueError(f"ROI fora da imagem de {w} × {h} pixels.")
+        validate_region(original, roi)
         margin = 48
         cx0, cy0 = max(0, rx - margin), max(0, ry - margin)
         cx1, cy1 = min(w, rx + rw + margin), min(h, ry + rh + margin)
@@ -401,10 +382,7 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--folder",type=Path,help="Pasta do piloto com as subpastas 48H e 72H do manifesto")
     group.add_argument("--input",type=Path,help="Uma foto para inferência com os parâmetros congelados")
-    region = parser.add_mutually_exclusive_group()
-    region.add_argument("--roi",type=int,nargs=4,metavar=("X","Y","LARGURA","ALTURA"),
-                        help="Considera os centros dentro do retângulo, em pixels da foto original")
-    region.add_argument("--select-roi",action="store_true",help="Arrastar com o mouse a região da foto")
+    add_region_options(parser)
     method = parser.add_mutually_exclusive_group()
     method.add_argument("--photometric", action="store_true", help="Reproduzir a comparação experimental de três versões da foto")
     method.add_argument("--legacy", action="store_true", help="Reproduzir o modelo inicial do piloto")

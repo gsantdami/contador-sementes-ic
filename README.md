@@ -47,13 +47,15 @@ O relatório `*_germination.json` contém as contagens de germinadas (`germinate
 
 ### Selecionar uma região da foto
 
-Para o ensaio piloto ou as plantas comerciais, a ferramenta experimental permite escolher o alvo com o mouse. Arraste o retângulo sobre a região e confirme com Enter.
+Todos os comandos de análise de imagem aceitam `--select-roi`. Arraste o retângulo, confirme com Enter ou cancele com C. Para repetir a área sem abrir uma janela, use `--roi X Y LARGURA ALTURA`, em pixels da foto original, com origem no canto superior esquerdo.
 
 ```powershell
+& $py -m src.main --input $foto --select-roi --output results/contagem_regiao
+& $py -m src.germination.main --input $foto --select-roi --output results/germ_regiao
 & $py -m experiments.pilot_evaluation --input $foto --select-roi --output results/regiao
 ```
 
-A pasta de saída recebe a imagem marcada `*_piloto.jpg` e as contagens em `*_piloto.json`. Omita `--select-roi` para analisar a foto inteira.
+O contador geral analisa e salva o recorte. Deixe uma margem em torno de cada semente, pois o filtro padrão descarta objetos que tocam a borda. Ao usar uma pasta, o seletor abre para cada foto. O germitest mantém a imagem inteira e restringe a detecção à área selecionada. O piloto salva a foto marcada em `*_piloto.jpg` e as contagens em `*_piloto.json`. Nos três modos, o JSON registra a região em `roi`. Omita as opções de área para analisar a foto inteira.
 
 ## Testes e documentação
 

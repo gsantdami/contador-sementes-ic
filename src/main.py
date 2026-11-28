@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 
 from src.image.loader import load_image, save_image
+from src.region import add_region_options, select_region, validate_region
 from src.image.synthetic import generate_synthetic_seed_image
 from src.pipeline import SeedCounterPipeline, PipelineConfig, PipelineResult
 
@@ -125,6 +126,7 @@ def parse_args() -> argparse.Namespace:
         help="Number of seeds to generate when using --generate-sample.",
     )
 
+    add_region_options(parser)
     return parser.parse_args()
 
 
@@ -133,10 +135,23 @@ def process_single_image(
     pipeline: SeedCounterPipeline,
     output_dir: Path,
     save_steps: bool = True,
-) -> PipelineResult:
+    roi=None,
+    interactive: bool = False,
+) -> PipelineResult | None:
     """Conta as sementes de uma foto e salva os resultados."""
     print(f"\n[+] Processing: {image_path.name}")
-    result = pipeline.process(image_path)
+    source = image_path
+    if interactive or roi is not None:
+        image = load_image(image_path)
+        if interactive:
+            roi = select_region(image)
+            if roi is None:
+                print(f"Seleção cancelada: {image_path.name}")
+                return None
+        validate_region(image, roi)
+        x, y, width, height = roi
+        source = image[y:y + height, x:x + width]
+    result = pipeline.process(source)
     print(result.summary())
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -172,6 +187,9 @@ def process_single_image(
         "statistics": result.counting_result.statistics,
         "seeds": serializable_seeds,
     }
+    if roi is not None:
+        meta_data["roi"] = list(roi)
+        meta_data["working_size"] = list(result.mask.shape[:2][::-1])
     with open(meta_path, "w", encoding="utf-8") as f:
         json.dump(meta_data, f, indent=2, ensure_ascii=False)
     print(f"    -> Saved metrics JSON: {meta_path}")
@@ -269,8 +287,11 @@ def main() -> None:
             pipeline=pipeline,
             output_dir=output_dir,
             save_steps=args.save_steps,
+            roi=args.roi,
+            interactive=args.select_roi,
         )
-        total_detected += res.count
+        if res is not None:
+            total_detected += res.count
 
     print(f"\n[OK] Processing finished. Total seeds detected across all images: {total_detected}")
     print(f"     Results saved in: {output_dir.resolve()}")
